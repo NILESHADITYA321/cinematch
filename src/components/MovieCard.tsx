@@ -99,8 +99,8 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             <button
               type="button"
               onClick={() => onToggleCompare(movie)}
-              aria-label={`Compare ${movie.title}`}
-              title={isCompared ? 'Remove from Face-Off' : 'Compare in Face-Off'}
+              aria-label={isCompared ? `Open ${movie.title} in Face-Off` : `Compare ${movie.title}`}
+              title={isCompared ? 'Open in Face-Off' : 'Compare in Face-Off'}
               className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
                 isCompared
                   ? 'border-[#E5A93B] bg-[#E5A93B]/15 text-[#E5A93B]'

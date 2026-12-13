@@ -398,12 +398,27 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({
 
               {loadingReviews ? (
                 <p className="text-xs text-[#8D8981]">Loading community reviews...</p>
-              ) : reviews.length === 0 ? (
+              ) : reviews.length === 0 && !userRating ? (
                 <p className="text-xs text-[#8D8981]">
                   No community reviews yet. Be the first to rate this film.
                 </p>
               ) : (
                 <div className="space-y-3">
+                  {userRating &&
+                    reviews.length === 0 &&
+                    (!spoilerFreeMode || !userRating.containsSpoiler) && (
+                      <div className="rounded-lg border border-[#E5A93B]/25 bg-[#14171D] p-3 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-medium text-[#E5A93B]">Your Review</span>
+                          <span className="font-mono-tabular text-[#E5A93B]">
+                            {userRating.rating.toFixed(1)} / 10
+                          </span>
+                        </div>
+                        {userRating.review && (
+                          <p className="mt-1.5 text-[#C7C2B8]">{userRating.review}</p>
+                        )}
+                      </div>
+                    )}
                   {reviews.map((rev) => (
                     <div
                       key={rev.id}

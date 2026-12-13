@@ -196,6 +196,19 @@ export function generateHybridRecommendations(
       continue;
     }
 
+    const matchedMoodGenres = movie.genres.filter((g) => moodGenres.includes(g));
+    if (moodGenres.length > 0) {
+      if (matchedMoodGenres.length === 0) {
+        continue;
+      }
+      if (
+        (moodKey === 'happy' || moodKey === 'relaxed') &&
+        (movie.genres.includes('Horror') || movie.genres.includes('Crime'))
+      ) {
+        continue;
+      }
+    }
+
     // 1. Content-Based Score (0..1)
     const genreMatchCount = movie.genres.filter((g) => likedGenres.has(g)).length;
     const genreScore =
@@ -234,11 +247,11 @@ export function generateHybridRecommendations(
     const collaborativeScore =
       weightTotal > 0 ? Math.min(1, collabSum / weightTotal) : Math.min(1, movie.avgRating / 10);
 
-    // 3. Mood Boost (0..1)
+    // 3. Mood Boost (0..1) — primary genre position boosts fit
     let moodScore = 0;
-    const matchedMoodGenres = movie.genres.filter((g) => moodGenres.includes(g));
     if (moodGenres.length > 0) {
-      moodScore = matchedMoodGenres.length > 0 ? Math.min(1, 0.55 + matchedMoodGenres.length * 0.22) : 0.05;
+      const primaryBonus = moodGenres.includes(movie.genres[0]) ? 0.25 : 0;
+      moodScore = Math.min(1, 0.45 + matchedMoodGenres.length * 0.2 + primaryBonus);
     }
 
     // 4. Quality baseline
@@ -246,7 +259,7 @@ export function generateHybridRecommendations(
 
     const hybridRaw =
       moodGenres.length > 0
-        ? contentScore * 0.35 + collaborativeScore * 0.3 + moodScore * 0.3 + qualityScore * 0.05
+        ? moodScore * 0.55 + contentScore * 0.22 + collaborativeScore * 0.18 + qualityScore * 0.05
         : contentScore * 0.5 + collaborativeScore * 0.4 + qualityScore * 0.1;
 
     const matchScore = Math.round(Math.min(99, Math.max(48, hybridRaw * 100)));

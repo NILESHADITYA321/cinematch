@@ -94,6 +94,7 @@ export default function App() {
   const [faceOffPair, setFaceOffPair] = useState<[number, number]>([1, 4]);
   const [randomGenreFilter, setRandomGenreFilter] = useState<string>('All');
   const [randomIndustryFilter, setRandomIndustryFilter] = useState<string>('All');
+  const [showAllRecs, setShowAllRecs] = useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [heroImgFailed, setHeroImgFailed] = useState(false);
 
@@ -284,17 +285,16 @@ export default function App() {
     showToast('Signed out.');
   };
 
-  const handleToggleWatchlist = async (movie: MovieDTO, collectionName = 'Weekend Watchlist') => {
+  const handleToggleWatchlist = async (movie: MovieDTO) => {
     const existing = watchlistEntries.find((w) => w.movieId === movie.id);
 
     if (!firebaseUser) {
-      // Allow local preview save with nudge to sign in for cloud persistence
       if (existing) {
         setWatchlistEntries((prev) => prev.filter((w) => w.movieId !== movie.id));
         showToast(`Removed "${movie.title}" from session watchlist.`);
       } else {
         setWatchlistEntries((prev) => [
-          { id: Date.now(), movieId: movie.id, collectionName },
+          { id: Date.now(), movieId: movie.id, collectionName: 'Weekend Watchlist' },
           ...prev,
         ]);
         showToast(`Saved "${movie.title}" locally. Sign in to sync across devices.`);
@@ -303,21 +303,56 @@ export default function App() {
     }
 
     try {
-      if (existing && collectionName === 'Weekend Watchlist') {
-        const res = await authFetch(`/api/watchlist/${existing.id}`, { method: 'DELETE' });
-        if (!res.ok) throw new Error('Failed to remove from watchlist.');
-        setWatchlistEntries((prev) => prev.filter((w) => w.id !== existing.id));
+      if (existing) {
+        const matchingEntries = watchlistEntries.filter((w) => w.movieId === movie.id);
+        for (const entry of matchingEntries) {
+          const res = await authFetch(`/api/watchlist/${entry.id}`, { method: 'DELETE' });
+          if (!res.ok) throw new Error('Failed to remove from watchlist.');
+        }
+        setWatchlistEntries((prev) => prev.filter((w) => w.movieId !== movie.id));
         showToast(`Removed "${movie.title}" from watchlist.`);
       } else {
         const res = await authFetch('/api/watchlist', {
           method: 'POST',
-          body: JSON.stringify({ movieId: movie.id, collectionName }),
+          body: JSON.stringify({ movieId: movie.id, collectionName: 'Weekend Watchlist' }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Failed to save to watchlist.');
         await refreshUserBundle();
-        showToast(`Saved "${movie.title}" to ${collectionName}.`);
+        showToast(`Saved "${movie.title}" to Weekend Watchlist.`);
       }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Watchlist update failed.');
+    }
+  };
+
+  const handleSaveToCollection = async (movie: MovieDTO, collectionName: string) => {
+    const duplicate = watchlistEntries.some(
+      (w) => w.movieId === movie.id && w.collectionName === collectionName,
+    );
+    if (duplicate) {
+      showToast(`"${movie.title}" is already in ${collectionName}.`);
+      return;
+    }
+
+    if (!firebaseUser) {
+      setWatchlistEntries((prev) => [
+        { id: Date.now(), movieId: movie.id, collectionName },
+        ...prev,
+      ]);
+      showToast(`Saved "${movie.title}" to ${collectionName} (session).`);
+      return;
+    }
+
+    try {
+      const res = await authFetch('/api/watchlist', {
+        method: 'POST',
+        body: JSON.stringify({ movieId: movie.id, collectionName }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to save to watchlist.');
+      await refreshUserBundle();
+      showToast(`Saved "${movie.title}" to ${collectionName}.`);
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Watchlist update failed.');
     }
@@ -378,13 +413,12 @@ export default function App() {
   };
 
   const handleToggleCompare = (movie: MovieDTO) => {
-    setFaceOffPair((prev) => {
-      if (prev[0] === movie.id || prev[1] === movie.id) {
-        return prev;
-      }
-      showToast(`Added "${movie.title}" to Movie Face-Off.`);
-      return [prev[1], movie.id];
-    });
+    if (faceOffPair[0] === movie.id || faceOffPair[1] === movie.id) {
+      setActiveTab('faceoff');
+      return;
+    }
+    setFaceOffPair((prev) => [prev[1], movie.id]);
+    showToast(`Added "${movie.title}" to Movie Face-Off.`);
   };
 
   const handlePickRandomMovie = () => {
@@ -598,7 +632,7 @@ export default function App() {
                     onClick={() => setActiveTab('explorer')}
                     className="rounded-lg border border-white/20 bg-[#08090B]/80 px-3.5 py-2 text-xs font-medium text-[#F3F1EC] backdrop-blur-sm transition-colors hover:border-[#E5A93B] hover:text-[#E5A93B] whitespace-nowrap shrink-0"
                   >
-                    Explore 15 Industries
+                    Explore Global Cinema
                   </button>
                 </div>
               </div>
@@ -607,9 +641,9 @@ export default function App() {
             {/* Full-Width 4-Column Summary Strip below Hero Split */}
             <section className="grid grid-cols-2 gap-6 border-y border-white/[0.08] py-6 md:grid-cols-4">
               <div>
-                <p className="font-mono-tabular text-2xl font-semibold text-[#F3F1EC]">15</p>
+                <p className="font-mono-tabular text-2xl font-semibold text-[#F3F1EC]">16</p>
                 <p className="mt-1 text-xs text-[#9C9890]">
-                  Global &amp; regional film industries
+                  Global &amp; regional cinema hubs
                 </p>
               </div>
               <div>
@@ -756,13 +790,24 @@ export default function App() {
                       : 'Recommended For You'}
                   </h2>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('watchlist')}
-                  className="self-start text-xs font-medium text-[#E5A93B] hover:underline"
-                >
-                  Tune Genre &amp; Industry Preferences
-                </button>
+                <div className="flex items-center gap-4 self-start">
+                  {filteredRecommendations.length > 6 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllRecs((v) => !v)}
+                      className="text-xs font-medium text-[#C7C2B8] hover:text-[#E5A93B]"
+                    >
+                      {showAllRecs ? 'Show Top 6' : `Show All ${filteredRecommendations.length}`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('watchlist')}
+                    className="text-xs font-medium text-[#E5A93B] hover:underline"
+                  >
+                    Tune Genre &amp; Industry Preferences
+                  </button>
+                </div>
               </div>
 
               {catalogLoading ? (
@@ -782,7 +827,10 @@ export default function App() {
                 </div>
               ) : (
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {filteredRecommendations.slice(0, 6).map((rec) => (
+                  {(showAllRecs
+                    ? filteredRecommendations
+                    : filteredRecommendations.slice(0, 6)
+                  ).map((rec) => (
                     <MovieCard
                       key={rec.movie.id}
                       movie={rec.movie}
@@ -969,7 +1017,7 @@ export default function App() {
         userRating={selectedMovie ? ratingByMovieId.get(selectedMovie.id) : undefined}
         collections={customCollections}
         onClose={() => setSelectedMovie(null)}
-        onSaveWatchlist={(m, col) => handleToggleWatchlist(m, col)}
+        onSaveWatchlist={(m, col) => handleSaveToCollection(m, col)}
         onSubmitRating={handleSubmitRating}
       />
 

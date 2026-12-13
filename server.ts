@@ -409,51 +409,73 @@ async function startServer() {
         description: m.description,
       }));
 
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `User query: "${query}"\n\nAvailable CineMatch Catalog (JSON):\n${JSON.stringify(catalogSummary)}`,
-        config: {
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          systemInstruction:
-            'You are the CineMatch AI Movie Assistant. Interpret natural-language movie discovery requests across global and regional Indian cinema. Select matching movies strictly from the provided CineMatch Catalog JSON slugs, explain why each pick matches the query, and extract structured search filters (genres, industries, subtitleLanguage, minRating, minYear, hiddenGemsOnly) when relevant. Keep your summary crisp, knowledgeable, and spoiler-free.',
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              summary: {
-                type: Type.STRING,
-                description: 'Concise, friendly natural-language response answering the user query.',
-              },
-              extractedFilters: {
+      let responseText = '';
+      let lastErr: unknown;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        try {
+          const response = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: `User query: "${query}"\n\nAvailable CineMatch Catalog (JSON):\n${JSON.stringify(catalogSummary)}`,
+            config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              systemInstruction:
+                'You are the CineMatch AI Movie Assistant. Interpret natural-language movie discovery requests across global and regional Indian cinema. Select matching movies strictly from the provided CineMatch Catalog JSON slugs, explain why each pick matches the query, and extract structured search filters (genres, industries, subtitleLanguage, minRating, minYear, hiddenGemsOnly) when relevant. Keep your summary crisp, knowledgeable, and spoiler-free.',
+              responseMimeType: 'application/json',
+              responseSchema: {
                 type: Type.OBJECT,
                 properties: {
-                  genres: { type: Type.ARRAY, items: { type: Type.STRING } },
-                  industries: { type: Type.ARRAY, items: { type: Type.STRING } },
-                  subtitleLanguage: { type: Type.STRING },
-                  minRating: { type: Type.NUMBER },
-                  minYear: { type: Type.INTEGER },
-                  hiddenGemsOnly: { type: Type.BOOLEAN },
-                },
-              },
-              picks: {
-                type: Type.ARRAY,
-                items: {
-                  type: Type.OBJECT,
-                  properties: {
-                    slug: { type: Type.STRING },
-                    reason: { type: Type.STRING },
+                  summary: {
+                    type: Type.STRING,
+                    description: 'Concise, friendly natural-language response answering the user query.',
                   },
-                  required: ['slug', 'reason'],
+                  extractedFilters: {
+                    type: Type.OBJECT,
+                    properties: {
+                      genres: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      industries: { type: Type.ARRAY, items: { type: Type.STRING } },
+                      subtitleLanguage: { type: Type.STRING },
+                      minRating: { type: Type.NUMBER },
+                      minYear: { type: Type.INTEGER },
+                      hiddenGemsOnly: { type: Type.BOOLEAN },
+                    },
+                  },
+                  picks: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        slug: { type: Type.STRING },
+                        reason: { type: Type.STRING },
+                      },
+                      required: ['slug', 'reason'],
+                    },
+                  },
                 },
+                required: ['summary', 'picks'],
               },
             },
-            required: ['summary', 'picks'],
-          },
-        },
-      });
+          });
+          responseText = (response.text ?? '{}').trim();
+          lastErr = null;
+          break;
+        } catch (err: unknown) {
+          lastErr = err;
+          const msg = err instanceof Error ? err.message : '';
+          const transient = /429|500|502|503|504|RESOURCE_EXHAUSTED|UNAVAILABLE|INTERNAL/i.test(msg);
+          if (!transient || attempt === 2) {
+            throw err;
+          }
+          await new Promise((r) => setTimeout(r, 500 * Math.pow(2, attempt)));
+        }
+      }
+      if (lastErr) throw lastErr;
 
-      const rawText = (response.text ?? '{}').trim();
-      const parsed = JSON.parse(rawText) as {
+      const cleanedJson = responseText
+        .replace(/^```json\s*/i, '')
+        .replace(/^```\s*/i, '')
+        .replace(/\s*```$/, '')
+        .trim();
+      const parsed = JSON.parse(cleanedJson) as {
         summary: string;
         extractedFilters?: {
           genres?: string[];
