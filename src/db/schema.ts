@@ -29,6 +29,7 @@ export const users = pgTable('users', {
 export const movies = pgTable('movies', {
   id: serial('id').primaryKey(),
   slug: text('slug').notNull().unique(),
+  imdbId: text('imdb_id').notNull().default(''),
   title: text('title').notNull(),
   description: text('description').notNull(),
   spoilerNote: text('spoiler_note').notNull().default(''),
@@ -44,6 +45,10 @@ export const movies = pgTable('movies', {
   streamingPlatforms: jsonb('streaming_platforms').$type<StreamingPlatform[]>().notNull(),
   avgRating: real('avg_rating').notNull(),
   ratingCount: integer('rating_count').notNull(),
+  publicReviewCount: integer('public_review_count'),
+  criticReviewCount: integer('critic_review_count'),
+  tomatometerScore: integer('tomatometer_score'),
+  imdbSyncedAt: timestamp('imdb_synced_at'),
   popularity: real('popularity').notNull(),
   posterKey: text('poster_key').notNull(),
   trailerUrl: text('trailer_url').notNull(),

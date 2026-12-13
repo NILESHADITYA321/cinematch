@@ -7,6 +7,7 @@ export interface GenreDefinition {
 
 export interface MovieSeed {
   slug: string;
+  imdbId: string;
   title: string;
   description: string;
   spoilerNote: string;
@@ -112,6 +113,7 @@ export const MOOD_PROFILES = [
 export const MOVIE_CATALOG: MovieSeed[] = [
   {
     slug: 'interstellar',
+    imdbId: 'tt0816692',
     title: 'Interstellar',
     description:
       'When Earth becomes uninhabitable in the future, a former NASA pilot leads a crew through a wormhole near Saturn to locate a new home for humanity.',
@@ -136,10 +138,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 96,
     posterKey: '/src/assets/images/industry_hollywood_scifi_1797174530426.jpg',
     trailerUrl: 'https://www.youtube.com/results?search_query=Interstellar+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/157336-interstellar',
+    externalUrl: 'https://www.imdb.com/title/tt0816692/',
   },
   {
     slug: 'arrival',
+    imdbId: 'tt2543164',
     title: 'Arrival',
     description:
       'A gifted linguist is recruited by the military to decipher the language of mysterious extraterrestrial spacecraft that touch down across the globe.',
@@ -164,10 +167,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 79,
     posterKey: 'typographic:hollywood-teal',
     trailerUrl: 'https://www.youtube.com/results?search_query=Arrival+2016+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/329865-arrival',
+    externalUrl: 'https://www.imdb.com/title/tt2543164/',
   },
   {
     slug: 'true-grit-2010',
+    imdbId: 'tt1403865',
     title: 'True Grit',
     description:
       'A stubborn fourteen-year-old farm girl enlists an aging, hard-drinking U.S. Marshal to track down her father’s killer into hostile frontier territory.',
@@ -191,10 +195,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 58,
     posterKey: 'typographic:western-ochre',
     trailerUrl: 'https://www.youtube.com/results?search_query=True+Grit+2010+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/44264-true-grit',
+    externalUrl: 'https://www.imdb.com/title/tt1403865/',
   },
   {
     slug: 'memories-of-murder',
+    imdbId: 'tt0353969',
     title: 'Memories of Murder',
     description:
       'In 1986 South Korea, two mismatched rural detectives and a methodical investigator from Seoul clash while hunting a serial killer in a rain-drenched province.',
@@ -219,10 +224,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 68,
     posterKey: '/src/assets/images/industry_hallyuwood_1797174530481.jpg',
     trailerUrl: 'https://www.youtube.com/results?search_query=Memories+of+Murder+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/11423',
+    externalUrl: 'https://www.imdb.com/title/tt0353969/',
   },
   {
     slug: 'parasite',
+    imdbId: 'tt6751668',
     title: 'Parasite',
     description:
       'Greed and class discrimination threaten the newly formed symbiotic relationship between the destitute Kim family and the wealthy Park household.',
@@ -247,10 +253,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 92,
     posterKey: 'typographic:hallyuwood-crimson',
     trailerUrl: 'https://www.youtube.com/results?search_query=Parasite+2019+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/496243-parasite',
+    externalUrl: 'https://www.imdb.com/title/tt6751668/',
   },
   {
     slug: 'decision-to-leave',
+    imdbId: 'tt12477480',
     title: 'Decision to Leave',
     description:
       'A meticulous, insomniac detective investigating a mountain climber’s fatal fall becomes dangerously drawn to the victim’s enigmatic widow.',
@@ -275,10 +282,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 49,
     posterKey: 'typographic:hallyuwood-indigo',
     trailerUrl: 'https://www.youtube.com/results?search_query=Decision+to+Leave+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/705996',
+    externalUrl: 'https://www.imdb.com/title/tt12477480/',
   },
   {
     slug: 'the-wailing',
+    imdbId: 'tt5215952',
     title: 'The Wailing',
     description:
       'After a mysterious stranger arrives in a quiet Korean mountain village, a baffling illness drives residents into madness, forcing a bumbling policeman to protect his daughter.',
@@ -302,10 +310,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 52,
     posterKey: 'typographic:horror-charcoal',
     trailerUrl: 'https://www.youtube.com/results?search_query=The+Wailing+2016+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/293670',
+    externalUrl: 'https://www.imdb.com/title/tt5215952/',
   },
   {
     slug: 'tumbbad',
+    imdbId: 'tt8239946',
     title: 'Tumbbad',
     description:
       'In early twentieth-century Maharashtra, a man’s obsession with an ancestral hidden treasure guarded by a cursed entity consumes three generations of his family.',
@@ -329,10 +338,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 54,
     posterKey: '/src/assets/images/industry_indian_cinema_1797174528599.jpg',
     trailerUrl: 'https://www.youtube.com/results?search_query=Tumbbad+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/538858-tumbbad',
+    externalUrl: 'https://www.imdb.com/title/tt8239946/',
   },
   {
     slug: 'andhadhun',
+    imdbId: 'tt8108198',
     title: 'Andhadhun',
     description:
       'A series of mysterious events upends the life of a blind pianist in Pune who must report a crime he never actually witnessed.',
@@ -356,10 +366,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 74,
     posterKey: 'typographic:bollywood-amber',
     trailerUrl: 'https://www.youtube.com/results?search_query=Andhadhun+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/534780-andhadhun',
+    externalUrl: 'https://www.imdb.com/title/tt8108198/',
   },
   {
     slug: 'masaan',
+    imdbId: 'tt4635372',
     title: 'Masaan',
     description:
       'Along the ghats of Varanasi, four lives intersect as young lovers and grieving families confront rigid social prejudices and personal loss.',
@@ -384,10 +395,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 41,
     posterKey: 'typographic:bollywood-slate',
     trailerUrl: 'https://www.youtube.com/results?search_query=Masaan+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/337703-masaan',
+    externalUrl: 'https://www.imdb.com/title/tt4635372/',
   },
   {
     slug: '3-idiots',
+    imdbId: 'tt1187043',
     title: '3 Idiots',
     description:
       'Two friends embark on a cross-country quest to find their lost college companion, who once inspired them to question rote engineering education.',
@@ -411,10 +423,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 88,
     posterKey: 'typographic:comedy-gold',
     trailerUrl: 'https://www.youtube.com/results?search_query=3+Idiots+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/20453-3-idiots',
+    externalUrl: 'https://www.imdb.com/title/tt1187043/',
   },
   {
     slug: 'king-of-boys',
+    imdbId: 'tt8329618',
     title: 'King of Boys',
     description:
       'A ruthless businesswoman and political kingmaker in Lagos fights to protect her empire when her ambitions collide with underworld rivals.',
@@ -438,10 +451,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 46,
     posterKey: '/src/assets/images/industry_nollywood_lagos_1797174530116.jpg',
     trailerUrl: 'https://www.youtube.com/results?search_query=King+of+Boys+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/556503-king-of-boys',
+    externalUrl: 'https://www.imdb.com/title/tt8329618/',
   },
   {
     slug: 'the-figurine',
+    imdbId: 'tt1542960',
     title: 'The Figurine (Araromire)',
     description:
       'Two Nigerian friends discover an ancient mystical sculpture in an abandoned shrine that brings seven years of extraordinary fortune—followed by seven years of ruin.',
@@ -465,10 +479,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 31,
     posterKey: 'typographic:nollywood-bronze',
     trailerUrl: 'https://www.youtube.com/results?search_query=The+Figurine+Araromire+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/56878',
+    externalUrl: 'https://www.imdb.com/title/tt1542960/',
   },
   {
     slug: 'joyland',
+    imdbId: 'tt19719976',
     title: 'Joyland',
     description:
       'In a patriarchal household in Lahore, the youngest son secretly joins an erotic dance theater and falls for an ambitious trans starlet.',
@@ -493,10 +508,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 42,
     posterKey: 'typographic:lollywood-rose',
     trailerUrl: 'https://www.youtube.com/results?search_query=Joyland+2022+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/957104-joyland',
+    externalUrl: 'https://www.imdb.com/title/tt19719976/',
   },
   {
     slug: 'maula-jatt',
+    imdbId: 'tt4139928',
     title: 'The Legend of Maula Jatt',
     description:
       'A tormented Punjabi folk hero with a haunted past locks horns with his sworn nemesis Noori Natt in a visceral tale of honor and vengeance.',
@@ -520,10 +536,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 55,
     posterKey: 'typographic:lollywood-iron',
     trailerUrl: 'https://www.youtube.com/results?search_query=The+Legend+of+Maula+Jatt+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/568789',
+    externalUrl: 'https://www.imdb.com/title/tt4139928/',
   },
   {
     slug: 'aynabaji',
+    imdbId: 'tt5354160',
     title: 'Aynabaji',
     description:
       'A struggling stage actor in Dhaka survives by impersonating wealthy convicts in prison—until an ambitious journalist uncovers his dangerous double life.',
@@ -548,10 +565,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 44,
     posterKey: 'typographic:dhallywood-emerald',
     trailerUrl: 'https://www.youtube.com/results?search_query=Aynabaji+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/418569',
+    externalUrl: 'https://www.imdb.com/title/tt5354160/',
   },
   {
     slug: 'burial-of-kojo',
+    imdbId: 'tt7497366',
     title: 'The Burial of Kojo',
     description:
       'A lyrical coming-of-age fable in rural Ghana told through the eyes of young Esi, who embarks on a dreamlike journey to rescue her father trapped inside an illegal gold mine.',
@@ -575,10 +593,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 33,
     posterKey: 'typographic:ghollywood-gold',
     trailerUrl: 'https://www.youtube.com/results?search_query=The+Burial+of+Kojo+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/555604',
+    externalUrl: 'https://www.imdb.com/title/tt7497366/',
   },
   {
     slug: 'hunt-for-the-wilderpeople',
+    imdbId: 'tt4698684',
     title: 'Hunt for the Wilderpeople',
     description:
       'A rebellious city kid and his cantankerous foster uncle go missing in the New Zealand bush, sparking a nationwide manhunt.',
@@ -603,10 +622,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 61,
     posterKey: '/src/assets/images/industry_auteur_coastal_1797174529015.jpg',
     trailerUrl: 'https://www.youtube.com/results?search_query=Hunt+for+the+Wilderpeople+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/371645',
+    externalUrl: 'https://www.imdb.com/title/tt4698684/',
   },
   {
     slug: 'rrr',
+    imdbId: 'tt8178634',
     title: 'RRR',
     description:
       'Set in 1920s colonial India, two legendary revolutionaries forge an electrifying brotherhood before discovering they stand on opposite sides of the empire.',
@@ -631,10 +651,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 89,
     posterKey: 'typographic:tollywood-crimson',
     trailerUrl: 'https://www.youtube.com/results?search_query=RRR+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/579974-rrr',
+    externalUrl: 'https://www.imdb.com/title/tt8178634/',
   },
   {
     slug: 'co-kancharapalem',
+    imdbId: 'tt7391996',
     title: 'C/o Kancharapalem',
     description:
       'Four interconnected love stories unfold across different ages and faiths inside a modest coastal neighborhood in Visakhapatnam.',
@@ -658,10 +679,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 38,
     posterKey: 'typographic:tollywood-ochre',
     trailerUrl: 'https://www.youtube.com/results?search_query=Care+of+Kancharapalem+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/544348',
+    externalUrl: 'https://www.imdb.com/title/tt7391996/',
   },
   {
     slug: 'baishe-srabon',
+    imdbId: 'tt2075108',
     title: 'Baishe Srabon',
     description:
       'When a serial killer leaves lines of Bengali poetry beside every murder victim in Kolkata, a disgraced ex-detective is brought back to decode the pattern.',
@@ -686,10 +708,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 43,
     posterKey: 'typographic:bengali-ink',
     trailerUrl: 'https://www.youtube.com/results?search_query=Baishe+Srabon+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/99180',
+    externalUrl: 'https://www.imdb.com/title/tt2075108/',
   },
   {
     slug: 'vikram-vedha',
+    imdbId: 'tt6148156',
     title: 'Vikram Vedha',
     description:
       'Inspired by the ancient Vikram-Betaal folklore, an uncompromising encounter specialist hunts a charismatic gangster who surrenders voluntarily to tell him three moral riddles.',
@@ -714,10 +737,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 66,
     posterKey: 'typographic:kollywood-slate',
     trailerUrl: 'https://www.youtube.com/results?search_query=Vikram+Vedha+Tamil+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/443319',
+    externalUrl: 'https://www.imdb.com/title/tt6148156/',
   },
   {
     slug: 'kaaka-muttai',
+    imdbId: 'tt3973410',
     title: 'Kaaka Muttai',
     description:
       'Two spirited brothers growing up in a Chennai slum set their hearts on tasting a slice of pizza from a newly opened neighborhood pizzeria.',
@@ -741,10 +765,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 36,
     posterKey: 'typographic:kollywood-warm',
     trailerUrl: 'https://www.youtube.com/results?search_query=Kaaka+Muttai+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/291664',
+    externalUrl: 'https://www.imdb.com/title/tt3973410/',
   },
   {
     slug: 'kumbalangi-nights',
+    imdbId: 'tt8413338',
     title: 'Kumbalangi Nights',
     description:
       'Four estranged brothers living in a ramshackle house by the backwaters of Kochi slowly mend their fractured bonds as love and danger enter their lives.',
@@ -768,10 +793,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 51,
     posterKey: 'typographic:mollywood-lagoon',
     trailerUrl: 'https://www.youtube.com/results?search_query=Kumbalangi+Nights+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/575452',
+    externalUrl: 'https://www.imdb.com/title/tt8413338/',
   },
   {
     slug: 'drishyam',
+    imdbId: 'tt3417422',
     title: 'Drishyam',
     description:
       'A cable TV operator in rural Kerala goes to extraordinary, cinema-inspired lengths to shield his family after an unexpected crime occurs at their home.',
@@ -795,10 +821,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 64,
     posterKey: 'typographic:mollywood-noir',
     trailerUrl: 'https://www.youtube.com/results?search_query=Drishyam+Malayalam+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/244786',
+    externalUrl: 'https://www.imdb.com/title/tt3417422/',
   },
   {
     slug: 'lucia',
+    imdbId: 'tt2358592',
     title: 'Lucia',
     description:
       'An insomniac usher in Bengaluru takes a mysterious pill called Lucia that lets him live out his dreams—until dream and waking reality invert.',
@@ -822,10 +849,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 37,
     posterKey: 'typographic:sandalwood-cobalt',
     trailerUrl: 'https://www.youtube.com/results?search_query=Lucia+Kannada+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/215063',
+    externalUrl: 'https://www.imdb.com/title/tt2358592/',
   },
   {
     slug: 'kantara',
+    imdbId: 'tt15327088',
     title: 'Kantara',
     description:
       'A fiery Kambala champion in coastal Karnataka clashes with a principled forest officer over sacred ancestral land protected by local guardian spirits.',
@@ -850,10 +878,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 78,
     posterKey: 'typographic:sandalwood-ember',
     trailerUrl: 'https://www.youtube.com/results?search_query=Kantara+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/938596-kantara',
+    externalUrl: 'https://www.imdb.com/title/tt15327088/',
   },
   {
     slug: 'angrej',
+    imdbId: 'tt4846952',
     title: 'Angrej',
     description:
       'Set in 1945 pre-partition Punjab, a charming village youth falls deeply for a spirited woman whose family has already arranged her betrothal.',
@@ -877,10 +906,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 39,
     posterKey: 'typographic:pollywood-saffron',
     trailerUrl: 'https://www.youtube.com/results?search_query=Angrej+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/353345',
+    externalUrl: 'https://www.imdb.com/title/tt4846952/',
   },
   {
     slug: 'deswa',
+    imdbId: 'tt5487250',
     title: 'Deswa',
     description:
       'Three childhood friends from rural Bihar take starkly different paths through crime, politics, and migration while chasing dignity.',
@@ -904,10 +934,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 24,
     posterKey: 'typographic:bhojiwood-terracotta',
     trailerUrl: 'https://www.youtube.com/results?search_query=Deswa+Bhojpuri+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/283405',
+    externalUrl: 'https://www.imdb.com/title/tt5487250/',
   },
   {
     slug: 'spirited-away',
+    imdbId: 'tt0245429',
     title: 'Spirited Away',
     description:
       'Ten-year-old Chihiro wanders into a realm ruled by gods, witches, and spirits, where humans are transformed into beasts unless she earns their freedom.',
@@ -932,10 +963,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 90,
     posterKey: 'typographic:auteur-indigo',
     trailerUrl: 'https://www.youtube.com/results?search_query=Spirited+Away+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/129-spirited-away',
+    externalUrl: 'https://www.imdb.com/title/tt0245429/',
   },
   {
     slug: 'free-solo',
+    imdbId: 'tt7775622',
     title: 'Free Solo',
     description:
       'Intimate documentary following climber Alex Honnold as he prepares for the first free solo ascent of Yosemite’s 3,000-foot El Capitan granite wall without ropes.',
@@ -959,10 +991,11 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 56,
     posterKey: 'typographic:doc-granite',
     trailerUrl: 'https://www.youtube.com/results?search_query=Free+Solo+Official+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/515042-free-solo',
+    externalUrl: 'https://www.imdb.com/title/tt7775622/',
   },
   {
     slug: 'a-separation',
+    imdbId: 'tt1832382',
     title: 'A Separation',
     description:
       'When a Tehran couple separates over emigrating for their daughter’s future, a dispute with an elderly caregiver escalates into an agonizing moral courtroom crisis.',
@@ -987,6 +1020,6 @@ export const MOVIE_CATALOG: MovieSeed[] = [
     popularity: 59,
     posterKey: 'typographic:iran-stone',
     trailerUrl: 'https://www.youtube.com/results?search_query=A+Separation+2011+Trailer',
-    externalUrl: 'https://www.themoviedb.org/movie/60243',
+    externalUrl: 'https://www.imdb.com/title/tt1832382/',
   },
 ];

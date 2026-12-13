@@ -14,6 +14,7 @@ import {
   getReviewsForMovie,
   getUserBundle,
   getUserGroupsWithConsensus,
+  insertImportedMovie,
   joinMovieGroupByCode,
   removeFromWatchlist,
   upsertMovieRating,
@@ -30,6 +31,13 @@ import {
   generateHybridRecommendations,
   getHiddenGems,
 } from './src/lib/recommender.ts';
+import {
+  fetchLivePublicReviewStats,
+  getImdbFeedStatus,
+  lookupImdbRatingsFromFeed,
+  schedulePublicReviewBackfill,
+  syncCatalogWithImdbRatingsFeed,
+} from './src/lib/imdb-feeds.ts';
 
 dotenv.config();
 
@@ -53,9 +61,19 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
-  // Public: Catalog & Metadata
+  let lastManualSyncAt = 0;
+
+  // Public: Catalog & Metadata (auto-synced with official IMDb ratings feed)
   app.get('/api/movies', async (_req, res) => {
     try {
+      await getAllMoviesWithGenres();
+      try {
+        await syncCatalogWithImdbRatingsFeed(false);
+      } catch (feedErr) {
+        console.warn('Non-fatal IMDb ratings feed sync warning:', feedErr);
+      }
+      schedulePublicReviewBackfill();
+
       const allMovies = await getAllMoviesWithGenres();
       res.json({
         movies: allMovies,
@@ -64,10 +82,289 @@ async function startServer() {
         regionalIndianIndustries: REGIONAL_INDIAN_INDUSTRIES,
         moods: MOOD_PROFILES,
         hiddenGems: getHiddenGems(allMovies),
+        imdbFeedStatus: getImdbFeedStatus(),
       });
     } catch (error: unknown) {
       console.error('GET /api/movies error:', error);
       const message = error instanceof Error ? error.message : 'Failed to load catalog';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Public: Trigger a live refresh against IMDb's official ratings dataset
+  app.post('/api/imdb/sync', async (_req, res) => {
+    try {
+      const now = Date.now();
+      const force = now - lastManualSyncAt > 60_000;
+      if (force) {
+        lastManualSyncAt = now;
+      }
+      const result = await syncCatalogWithImdbRatingsFeed(force);
+      const allMovies = await getAllMoviesWithGenres();
+      res.json({
+        ...result,
+        imdbFeedStatus: getImdbFeedStatus(),
+        movies: allMovies,
+      });
+    } catch (error: unknown) {
+      console.error('POST /api/imdb/sync error:', error);
+      const message = error instanceof Error ? error.message : 'Failed to sync IMDb rating feed';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Public: Live IMDb Rating Feed & Public Review Counts for a catalog movie
+  app.get('/api/movies/:id/imdb', async (req, res) => {
+    try {
+      const movieId = Number(req.params.id);
+      if (!Number.isInteger(movieId) || movieId <= 0) {
+        res.status(400).json({ error: 'Invalid movie ID' });
+        return;
+      }
+      const allMovies = await getAllMoviesWithGenres();
+      const movie = allMovies.find((m) => m.id === movieId);
+      if (!movie) {
+        res.status(404).json({ error: 'Movie not found' });
+        return;
+      }
+
+      const liveFeeds = movie.imdbId
+        ? await fetchLivePublicReviewStats(movie.imdbId, movie.title, movie.id)
+        : null;
+
+      const publicReviewCount = liveFeeds?.publicReviewCount ?? movie.publicReviewCount ?? null;
+      const criticReviewCount = liveFeeds?.criticReviewCount ?? movie.criticReviewCount ?? null;
+      const tomatometerScore = liveFeeds?.tomatometerScore ?? movie.tomatometerScore ?? null;
+      const totalPublicReviewCount =
+        (publicReviewCount ?? 0) + (criticReviewCount ?? 0) + movie.communityRatingCount;
+
+      res.json({
+        imdbId: movie.imdbId,
+        imdbUrl: movie.imdbUrl,
+        imdbRatingsUrl: movie.imdbRatingsUrl,
+        imdbReviewsUrl: movie.imdbReviewsUrl,
+        imdbRating: movie.avgRating,
+        imdbVoteCount: movie.ratingCount,
+        imdbSyncedAt: movie.imdbSyncedAt ?? getImdbFeedStatus().lastSyncedAt,
+        feedSource: 'IMDb Official Ratings Dataset (datasets.imdbws.com)',
+        liveRank: liveFeeds?.liveRank ?? null,
+        liveCast: liveFeeds?.liveCast ?? null,
+        publicReviewCount,
+        publicRatingCount: liveFeeds?.publicRatingCount ?? null,
+        letterboxdRating: liveFeeds?.letterboxdRating ?? null,
+        letterboxdUrl: liveFeeds?.letterboxdUrl ?? null,
+        criticReviewCount,
+        tomatometerScore,
+        audienceScore: liveFeeds?.audienceScore ?? null,
+        audienceBandedCount: liveFeeds?.audienceBandedCount ?? null,
+        rtUrl: liveFeeds?.rtUrl ?? null,
+        communityAvgRating: movie.communityAvgRating,
+        communityRatingCount: movie.communityRatingCount,
+        totalPublicReviewCount,
+        fetchedAt: liveFeeds?.fetchedAt ?? new Date().toISOString(),
+      });
+    } catch (error: unknown) {
+      console.error('GET /api/movies/:id/imdb error:', error);
+      const message = error instanceof Error ? error.message : 'Failed to fetch IMDb snapshot';
+      res.status(500).json({ error: message });
+    }
+  });
+
+  // Public: Live IMDb Title Search
+  app.get('/api/imdb/search', async (req, res) => {
+    try {
+      const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+      if (q.length < 2) {
+        res.json({ results: [] });
+        return;
+      }
+
+      const clean = q.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const firstChar = clean[0] || 'a';
+      const imdbRes = await fetch(
+        `https://v3.sg.media-imdb.com/suggestion/${firstChar}/${encodeURIComponent(q)}.json`,
+      );
+      if (!imdbRes.ok) {
+        res.status(502).json({ error: 'Unable to reach IMDb title search right now.' });
+        return;
+      }
+
+      const data = (await imdbRes.json()) as {
+        d?: Array<{
+          id?: string;
+          l?: string;
+          q?: string;
+          qid?: string;
+          rank?: number;
+          s?: string;
+          y?: number;
+        }>;
+      };
+
+      const catalog = await getAllMoviesWithGenres();
+      const catalogByImdbId = new Map(
+        catalog.filter((m) => m.imdbId).map((m) => [m.imdbId, m]),
+      );
+
+      const results = (data.d ?? [])
+        .filter((item) => item.id?.startsWith('tt') && (item.qid === 'movie' || item.q === 'feature'))
+        .slice(0, 8)
+        .map((item) => {
+          const existing = item.id ? catalogByImdbId.get(item.id) : undefined;
+          return {
+            imdbId: item.id ?? '',
+            title: item.l ?? '',
+            year: item.y ?? null,
+            cast: item.s ?? '',
+            rank: typeof item.rank === 'number' ? item.rank : null,
+            imdbUrl: `https://www.imdb.com/title/${item.id}/`,
+            imdbRatingsUrl: `https://www.imdb.com/title/${item.id}/ratings/`,
+            catalogMovieId: existing?.id ?? null,
+          };
+        });
+
+      res.json({ results });
+    } catch (error: unknown) {
+      console.error('GET /api/imdb/search error:', error);
+      const message = error instanceof Error ? error.message : 'IMDb search failed';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Authenticated: Import a movie from IMDb into Cloud SQL catalog
+  app.post('/api/imdb/import', requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const imdbId: string = typeof req.body?.imdbId === 'string' ? req.body.imdbId.trim() : '';
+      const title: string = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+      const year: number = Number(req.body?.year) || 2020;
+      const castRaw: string = typeof req.body?.cast === 'string' ? req.body.cast : '';
+
+      if (!/^tt\d{5,}$/.test(imdbId) || !title) {
+        res.status(400).json({ error: 'Valid IMDb ID and title are required.' });
+        return;
+      }
+
+      const catalog = await getAllMoviesWithGenres();
+      const existing = catalog.find((m) => m.imdbId === imdbId);
+      if (existing) {
+        res.json({ movie: existing, alreadyExisted: true });
+        return;
+      }
+
+      let enriched = {
+        description: `${title} (${year}) — imported from IMDb.`,
+        director: 'Unknown Director',
+        language: 'English',
+        country: 'United States',
+        industry: 'Hollywood',
+        durationMins: 120,
+        genres: ['Drama'],
+        avgRating: 7.5,
+        ratingCount: 15000,
+        castList: castRaw
+          .split(',')
+          .map((s: string) => s.trim())
+          .filter(Boolean),
+        subtitleLanguages: ['English', 'Hindi'],
+      };
+
+      if (ai) {
+        try {
+          const aiRes = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: `Provide concise factual metadata for the film "${title}" (${year}, IMDb ${imdbId}, starring ${castRaw || 'unknown'}). Pick genres ONLY from: ${ALL_GENRES.map((g) => g.name).join(', ')}. Pick industry ONLY from: Hollywood, Bollywood, Hallyuwood, Nollywood, Lollywood, Dhallywood, Ghollywood, Wellywood, Tollywood, Bengali cinema, Kollywood, Mollywood, Sandalwood, Pollywood, Bhojiwood, World Auteur.`,
+            config: {
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  description: { type: Type.STRING },
+                  director: { type: Type.STRING },
+                  language: { type: Type.STRING },
+                  country: { type: Type.STRING },
+                  industry: { type: Type.STRING },
+                  durationMins: { type: Type.INTEGER },
+                  genres: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  approxImdbRating: { type: Type.NUMBER },
+                  approxImdbVotes: { type: Type.INTEGER },
+                  castList: { type: Type.ARRAY, items: { type: Type.STRING } },
+                },
+                required: ['description', 'director', 'language', 'country', 'industry', 'genres'],
+              },
+            },
+          });
+          const data = JSON.parse((aiRes.text ?? '{}').trim());
+          enriched = {
+            description: data.description || enriched.description,
+            director: data.director || enriched.director,
+            language: data.language || enriched.language,
+            country: data.country || enriched.country,
+            industry: data.industry || enriched.industry,
+            durationMins: Number(data.durationMins) > 40 ? Number(data.durationMins) : 120,
+            genres: Array.isArray(data.genres) && data.genres.length > 0 ? data.genres : ['Drama'],
+            avgRating:
+              typeof data.approxImdbRating === 'number' && data.approxImdbRating > 0 && data.approxImdbRating <= 10
+                ? Number(data.approxImdbRating.toFixed(1))
+                : 7.5,
+            ratingCount:
+              typeof data.approxImdbVotes === 'number' && data.approxImdbVotes > 0
+                ? data.approxImdbVotes
+                : 15000,
+            castList:
+              Array.isArray(data.castList) && data.castList.length > 0
+                ? data.castList
+                : enriched.castList,
+            subtitleLanguages: ['English', 'Hindi'],
+          };
+        } catch {
+          // Keep clean fallback metadata if Gemini call fails
+        }
+      }
+
+      const [feedRatings] = await Promise.all([
+        lookupImdbRatingsFromFeed([imdbId]).catch(() => new Map()),
+      ]);
+      const exactFeed = feedRatings.get(imdbId);
+
+      const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}-${imdbId}`;
+      const insertedId = await insertImportedMovie({
+        slug,
+        imdbId,
+        title,
+        description: enriched.description,
+        spoilerNote: '',
+        releaseYear: year,
+        language: enriched.language,
+        country: enriched.country,
+        industry: enriched.industry,
+        durationMins: enriched.durationMins,
+        director: enriched.director,
+        castList: enriched.castList.length > 0 ? enriched.castList : ['Cast on IMDb'],
+        genres: enriched.genres,
+        subtitleLanguages: enriched.subtitleLanguages,
+        dubbedLanguages: [],
+        streamingPlatforms: [
+          { name: 'IMDb Watch Options', region: 'Global', url: `https://www.imdb.com/title/${imdbId}/` },
+        ],
+        avgRating: exactFeed?.averageRating ?? enriched.avgRating,
+        ratingCount: exactFeed?.numVotes ?? enriched.ratingCount,
+        popularity: 60,
+        posterKey: 'typographic:hollywood-teal',
+        trailerUrl: `https://www.youtube.com/results?search_query=${encodeURIComponent(title + ' ' + year + ' Trailer')}`,
+        externalUrl: `https://www.imdb.com/title/${imdbId}/`,
+      });
+
+      if (insertedId > 0) {
+        await fetchLivePublicReviewStats(imdbId, title, insertedId).catch(() => null);
+      }
+
+      const updatedCatalog = await getAllMoviesWithGenres();
+      const created = updatedCatalog.find((m) => m.id === insertedId || m.imdbId === imdbId);
+      res.json({ movie: created, alreadyExisted: false });
+    } catch (error: unknown) {
+      console.error('POST /api/imdb/import error:', error);
+      const message = error instanceof Error ? error.message : 'Failed to import IMDb title';
       res.status(500).json({ error: message });
     }
   });

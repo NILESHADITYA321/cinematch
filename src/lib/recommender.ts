@@ -1,6 +1,10 @@
 export interface MovieDTO {
   id: number;
   slug: string;
+  imdbId: string;
+  imdbUrl: string;
+  imdbRatingsUrl: string;
+  imdbReviewsUrl: string;
   title: string;
   description: string;
   spoilerNote: string;
@@ -17,6 +21,12 @@ export interface MovieDTO {
   streamingPlatforms: Array<{ name: string; region: string; url: string }>;
   avgRating: number;
   ratingCount: number;
+  publicReviewCount: number | null;
+  criticReviewCount: number | null;
+  tomatometerScore: number | null;
+  imdbSyncedAt: string | null;
+  communityAvgRating: number | null;
+  communityRatingCount: number;
   popularity: number;
   posterKey: string;
   trailerUrl: string;

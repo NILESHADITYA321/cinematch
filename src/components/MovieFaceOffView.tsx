@@ -30,13 +30,47 @@ export const MovieFaceOffView: React.FC<MovieFaceOffViewProps> = ({
     onChangeRight(left.id);
   };
 
-  const rows: Array<{ label: string; leftVal: string; rightVal: string; highlight?: 'left' | 'right' | 'tie' }> = [
+  const rows: Array<{ label: string; leftVal: string; rightVal: string; highlight?: 'left' | 'right' | 'tie'; linkLeft?: string; linkRight?: string }> = [
     {
-      label: 'Audience Rating',
-      leftVal: `${left.avgRating.toFixed(1)} / 10 (${left.ratingCount.toLocaleString()} votes)`,
-      rightVal: `${right.avgRating.toFixed(1)} / 10 (${right.ratingCount.toLocaleString()} votes)`,
+      label: 'IMDb Rating Feed',
+      leftVal: `${left.avgRating.toFixed(1)} / 10 (${left.ratingCount.toLocaleString()} IMDb votes)`,
+      rightVal: `${right.avgRating.toFixed(1)} / 10 (${right.ratingCount.toLocaleString()} IMDb votes)`,
       highlight:
         left.avgRating > right.avgRating ? 'left' : right.avgRating > left.avgRating ? 'right' : 'tie',
+    },
+    {
+      label: 'Live Public Reviews',
+      leftVal: `${((left.publicReviewCount ?? 0) + (left.criticReviewCount ?? 0) + left.communityRatingCount).toLocaleString()} total (${left.publicReviewCount !== null ? `${left.publicReviewCount.toLocaleString()} written` : 'open details to sync'}${left.criticReviewCount !== null ? ` · ${left.criticReviewCount} critic` : ''})`,
+      rightVal: `${((right.publicReviewCount ?? 0) + (right.criticReviewCount ?? 0) + right.communityRatingCount).toLocaleString()} total (${right.publicReviewCount !== null ? `${right.publicReviewCount.toLocaleString()} written` : 'open details to sync'}${right.criticReviewCount !== null ? ` · ${right.criticReviewCount} critic` : ''})`,
+    },
+    {
+      label: 'Critics Tomatometer',
+      leftVal:
+        left.tomatometerScore !== null
+          ? `${left.tomatometerScore}% (${left.criticReviewCount ?? 0} critic reviews)`
+          : 'Open Details to fetch',
+      rightVal:
+        right.tomatometerScore !== null
+          ? `${right.tomatometerScore}% (${right.criticReviewCount ?? 0} critic reviews)`
+          : 'Open Details to fetch',
+    },
+    {
+      label: 'CineMatch Community',
+      leftVal:
+        left.communityAvgRating !== null
+          ? `${left.communityAvgRating.toFixed(1)} / 10 (${left.communityRatingCount} ratings)`
+          : 'No user ratings yet',
+      rightVal:
+        right.communityAvgRating !== null
+          ? `${right.communityAvgRating.toFixed(1)} / 10 (${right.communityRatingCount} ratings)`
+          : 'No user ratings yet',
+    },
+    {
+      label: 'IMDb Entry',
+      leftVal: left.imdbId || 'View on IMDb',
+      rightVal: right.imdbId || 'View on IMDb',
+      linkLeft: left.imdbUrl,
+      linkRight: right.imdbUrl,
     },
     {
       label: 'Industry & Country',
@@ -202,7 +236,18 @@ export const MovieFaceOffView: React.FC<MovieFaceOffViewProps> = ({
                       : 'text-[#E6E2D8]'
                   }`}
                 >
-                  {row.leftVal}
+                  {row.linkLeft ? (
+                    <a
+                      href={row.linkLeft}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono-tabular text-[#E5A93B] hover:underline"
+                    >
+                      {row.leftVal} ↗
+                    </a>
+                  ) : (
+                    row.leftVal
+                  )}
                 </td>
                 <td
                   className={`px-5 py-3.5 text-xs ${
@@ -211,7 +256,18 @@ export const MovieFaceOffView: React.FC<MovieFaceOffViewProps> = ({
                       : 'text-[#E6E2D8]'
                   }`}
                 >
-                  {row.rightVal}
+                  {row.linkRight ? (
+                    <a
+                      href={row.linkRight}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-mono-tabular text-[#E5A93B] hover:underline"
+                    >
+                      {row.rightVal} ↗
+                    </a>
+                  ) : (
+                    row.rightVal
+                  )}
                 </td>
               </tr>
             ))}

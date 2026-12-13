@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from './index.ts';
 import {
   genres,
@@ -12,7 +12,7 @@ import {
   users,
   watchlist,
 } from './schema.ts';
-import { ALL_GENRES, MOVIE_CATALOG } from '../data/catalog.ts';
+import { ALL_GENRES, MOVIE_CATALOG, type MovieSeed } from '../data/catalog.ts';
 import type { MovieDTO } from '../lib/recommender.ts';
 
 let catalogSeedPromise: Promise<void> | null = null;
@@ -24,12 +24,6 @@ export async function ensureCatalogSeeded(): Promise<void> {
 
   catalogSeedPromise = (async () => {
     try {
-      const existingMovies = await db.select({ id: movies.id }).from(movies).limit(1);
-      if (existingMovies.length > 0) {
-        return;
-      }
-
-      // Insert genres
       for (const g of ALL_GENRES) {
         await db
           .insert(genres)
@@ -40,11 +34,28 @@ export async function ensureCatalogSeeded(): Promise<void> {
       const genreRows = await db.select().from(genres);
       const genreIdByName = new Map(genreRows.map((row) => [row.name, row.id]));
 
+      const existingRows = await db
+        .select({ id: movies.id, slug: movies.slug, imdbId: movies.imdbId })
+        .from(movies);
+      const existingBySlug = new Map(existingRows.map((r) => [r.slug, r]));
+
       for (const m of MOVIE_CATALOG) {
+        const existing = existingBySlug.get(m.slug);
+        if (existing) {
+          if (!existing.imdbId) {
+            await db
+              .update(movies)
+              .set({ imdbId: m.imdbId, externalUrl: m.externalUrl })
+              .where(eq(movies.id, existing.id));
+          }
+          continue;
+        }
+
         const inserted = await db
           .insert(movies)
           .values({
             slug: m.slug,
+            imdbId: m.imdbId,
             title: m.title,
             description: m.description,
             spoilerNote: m.spoilerNote,
@@ -70,12 +81,12 @@ export async function ensureCatalogSeeded(): Promise<void> {
 
         let movieId = inserted[0]?.id;
         if (!movieId) {
-          const existing = await db
+          const found = await db
             .select({ id: movies.id })
             .from(movies)
             .where(eq(movies.slug, m.slug))
             .limit(1);
-          movieId = existing[0]?.id;
+          movieId = found[0]?.id;
         }
 
         if (movieId) {
@@ -103,14 +114,24 @@ export async function ensureCatalogSeeded(): Promise<void> {
 export async function getAllMoviesWithGenres(): Promise<MovieDTO[]> {
   try {
     await ensureCatalogSeeded();
-    const movieRows = await db.select().from(movies).orderBy(desc(movies.avgRating));
-    const joinRows = await db
-      .select({
-        movieId: movieGenres.movieId,
-        genreName: genres.name,
-      })
-      .from(movieGenres)
-      .innerJoin(genres, eq(movieGenres.genreId, genres.id));
+    const [movieRows, joinRows, ratingStats] = await Promise.all([
+      db.select().from(movies).orderBy(desc(movies.avgRating)),
+      db
+        .select({
+          movieId: movieGenres.movieId,
+          genreName: genres.name,
+        })
+        .from(movieGenres)
+        .innerJoin(genres, eq(movieGenres.genreId, genres.id)),
+      db
+        .select({
+          movieId: ratings.movieId,
+          avgScore: sql<number>`AVG(${ratings.rating})`,
+          voteCount: sql<number>`COUNT(${ratings.id})`,
+        })
+        .from(ratings)
+        .groupBy(ratings.movieId),
+    ]);
 
     const genresByMovieId = new Map<number, string[]>();
     for (const row of joinRows) {
@@ -119,33 +140,128 @@ export async function getAllMoviesWithGenres(): Promise<MovieDTO[]> {
       genresByMovieId.set(row.movieId, existing);
     }
 
-    return movieRows.map((m) => ({
-      id: m.id,
-      slug: m.slug,
-      title: m.title,
-      description: m.description,
-      spoilerNote: m.spoilerNote,
-      releaseYear: m.releaseYear,
-      language: m.language,
-      country: m.country,
-      industry: m.industry,
-      durationMins: m.durationMins,
-      director: m.director,
-      castList: m.castList,
-      genres: genresByMovieId.get(m.id) ?? [],
-      subtitleLanguages: m.subtitleLanguages,
-      dubbedLanguages: m.dubbedLanguages,
-      streamingPlatforms: m.streamingPlatforms,
-      avgRating: m.avgRating,
-      ratingCount: m.ratingCount,
-      popularity: m.popularity,
-      posterKey: m.posterKey,
-      trailerUrl: m.trailerUrl,
-      externalUrl: m.externalUrl,
-    }));
+    const communityStatsByMovieId = new Map<
+      number,
+      { avg: number; count: number }
+    >();
+    for (const stat of ratingStats) {
+      const count = Number(stat.voteCount ?? 0);
+      if (count > 0) {
+        communityStatsByMovieId.set(stat.movieId, {
+          avg: Number(Number(stat.avgScore).toFixed(1)),
+          count,
+        });
+      }
+    }
+
+    return movieRows.map((m) => {
+      const imdbId = m.imdbId || '';
+      const imdbBase = imdbId ? `https://www.imdb.com/title/${imdbId}/` : m.externalUrl;
+      const community = communityStatsByMovieId.get(m.id);
+
+      return {
+        id: m.id,
+        slug: m.slug,
+        imdbId,
+        imdbUrl: imdbBase,
+        imdbRatingsUrl: imdbId ? `https://www.imdb.com/title/${imdbId}/ratings/` : m.externalUrl,
+        imdbReviewsUrl: imdbId ? `https://www.imdb.com/title/${imdbId}/reviews/` : m.externalUrl,
+        title: m.title,
+        description: m.description,
+        spoilerNote: m.spoilerNote,
+        releaseYear: m.releaseYear,
+        language: m.language,
+        country: m.country,
+        industry: m.industry,
+        durationMins: m.durationMins,
+        director: m.director,
+        castList: m.castList,
+        genres: genresByMovieId.get(m.id) ?? [],
+        subtitleLanguages: m.subtitleLanguages,
+        dubbedLanguages: m.dubbedLanguages,
+        streamingPlatforms: m.streamingPlatforms,
+        avgRating: m.avgRating,
+        ratingCount: m.ratingCount,
+        publicReviewCount: m.publicReviewCount ?? null,
+        criticReviewCount: m.criticReviewCount ?? null,
+        tomatometerScore: m.tomatometerScore ?? null,
+        imdbSyncedAt: m.imdbSyncedAt ? m.imdbSyncedAt.toISOString() : null,
+        communityAvgRating: community ? community.avg : null,
+        communityRatingCount: community ? community.count : 0,
+        popularity: m.popularity,
+        posterKey: m.posterKey,
+        trailerUrl: m.trailerUrl,
+        externalUrl: m.externalUrl,
+      };
+    });
   } catch (error) {
     console.error('Database query failed (getAllMoviesWithGenres):', error);
     throw new Error('Failed to load movies from database.', { cause: error });
+  }
+}
+
+export async function insertImportedMovie(seed: MovieSeed): Promise<number> {
+  try {
+    const existing = await db
+      .select({ id: movies.id })
+      .from(movies)
+      .where(eq(movies.imdbId, seed.imdbId))
+      .limit(1);
+    if (existing.length > 0) {
+      return existing[0].id;
+    }
+
+    const [inserted] = await db
+      .insert(movies)
+      .values({
+        slug: seed.slug,
+        imdbId: seed.imdbId,
+        title: seed.title,
+        description: seed.description,
+        spoilerNote: seed.spoilerNote,
+        releaseYear: seed.releaseYear,
+        language: seed.language,
+        country: seed.country,
+        industry: seed.industry,
+        durationMins: seed.durationMins,
+        director: seed.director,
+        castList: seed.castList,
+        subtitleLanguages: seed.subtitleLanguages,
+        dubbedLanguages: seed.dubbedLanguages,
+        streamingPlatforms: seed.streamingPlatforms,
+        avgRating: seed.avgRating,
+        ratingCount: seed.ratingCount,
+        popularity: seed.popularity,
+        posterKey: seed.posterKey,
+        trailerUrl: seed.trailerUrl,
+        externalUrl: seed.externalUrl,
+      })
+      .onConflictDoNothing({ target: movies.slug })
+      .returning({ id: movies.id });
+
+    const movieId =
+      inserted?.id ??
+      (await db.select({ id: movies.id }).from(movies).where(eq(movies.slug, seed.slug)).limit(1))[0]
+        ?.id;
+
+    if (movieId) {
+      const genreRows = await db.select().from(genres);
+      const genreIdByName = new Map(genreRows.map((row) => [row.name, row.id]));
+      for (const genreName of seed.genres) {
+        const gId = genreIdByName.get(genreName);
+        if (gId) {
+          await db
+            .insert(movieGenres)
+            .values({ movieId, genreId: gId })
+            .onConflictDoNothing();
+        }
+      }
+    }
+
+    return movieId ?? 0;
+  } catch (error) {
+    console.error('Database insert failed (insertImportedMovie):', error);
+    throw new Error('Failed to save imported IMDb movie.', { cause: error });
   }
 }
 
@@ -163,7 +279,6 @@ export async function getOrCreateUser(uid: string, email: string, name?: string)
 
     const user = result[0];
 
-    // Ensure default user preferences exist
     await db
       .insert(userPreferences)
       .values({
@@ -504,7 +619,6 @@ export async function castGroupVote(
   vote: number,
 ) {
   try {
-    // Verify membership
     const member = await db
       .select()
       .from(groupMembers)

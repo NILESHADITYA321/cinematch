@@ -61,6 +61,25 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({
   const [loadingReviews, setLoadingReviews] = useState<boolean>(false);
   const [savingRating, setSavingRating] = useState<boolean>(false);
   const [ratingFeedback, setRatingFeedback] = useState<string>('');
+  const [imdbSnapshot, setImdbSnapshot] = useState<{
+    imdbRating: number;
+    imdbVoteCount: number;
+    imdbSyncedAt: string | null;
+    liveRank: number | null;
+    publicReviewCount: number | null;
+    publicRatingCount: number | null;
+    letterboxdRating: number | null;
+    letterboxdUrl: string | null;
+    criticReviewCount: number | null;
+    tomatometerScore: number | null;
+    audienceScore: number | null;
+    audienceBandedCount: string | null;
+    rtUrl: string | null;
+    communityAvgRating: number | null;
+    communityRatingCount: number;
+    totalPublicReviewCount: number;
+  } | null>(null);
+  const [loadingLiveFeed, setLoadingLiveFeed] = useState<boolean>(false);
 
   useEffect(() => {
     setRevealSpoiler(false);
@@ -71,9 +90,13 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({
   }, [movie?.id, userRating]);
 
   useEffect(() => {
-    if (!movie) return;
+    if (!movie) {
+      setImdbSnapshot(null);
+      return;
+    }
     let active = true;
     setLoadingReviews(true);
+    setLoadingLiveFeed(true);
     fetch(`/api/movies/${movie.id}/reviews?spoilerFree=${spoilerFreeMode}`)
       .then((r) => r.json())
       .then((data) => {
@@ -87,6 +110,46 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({
       .finally(() => {
         if (active) setLoadingReviews(false);
       });
+
+    fetch(`/api/movies/${movie.id}/imdb`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active) return;
+        setImdbSnapshot({
+          imdbRating: typeof data.imdbRating === 'number' ? data.imdbRating : movie.avgRating,
+          imdbVoteCount: typeof data.imdbVoteCount === 'number' ? data.imdbVoteCount : movie.ratingCount,
+          imdbSyncedAt: typeof data.imdbSyncedAt === 'string' ? data.imdbSyncedAt : movie.imdbSyncedAt,
+          liveRank: typeof data.liveRank === 'number' ? data.liveRank : null,
+          publicReviewCount:
+            typeof data.publicReviewCount === 'number'
+              ? data.publicReviewCount
+              : movie.publicReviewCount,
+          publicRatingCount: typeof data.publicRatingCount === 'number' ? data.publicRatingCount : null,
+          letterboxdRating: typeof data.letterboxdRating === 'number' ? data.letterboxdRating : null,
+          letterboxdUrl: typeof data.letterboxdUrl === 'string' ? data.letterboxdUrl : null,
+          criticReviewCount:
+            typeof data.criticReviewCount === 'number'
+              ? data.criticReviewCount
+              : movie.criticReviewCount,
+          tomatometerScore:
+            typeof data.tomatometerScore === 'number'
+              ? data.tomatometerScore
+              : movie.tomatometerScore,
+          audienceScore: typeof data.audienceScore === 'number' ? data.audienceScore : null,
+          audienceBandedCount:
+            typeof data.audienceBandedCount === 'string' ? data.audienceBandedCount : null,
+          rtUrl: typeof data.rtUrl === 'string' ? data.rtUrl : null,
+          communityAvgRating:
+            typeof data.communityAvgRating === 'number' ? data.communityAvgRating : null,
+          communityRatingCount: Number(data.communityRatingCount ?? movie.communityRatingCount),
+          totalPublicReviewCount: Number(data.totalPublicReviewCount ?? 0),
+        });
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setLoadingLiveFeed(false);
+      });
+
     return () => {
       active = false;
     };
@@ -173,15 +236,143 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({
               {movie.title}
             </h2>
 
-            <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
-              <span className="font-mono-tabular inline-flex items-center gap-1.5 font-medium text-[#E5A93B]">
-                <Star className="h-4 w-4 fill-[#E5A93B]" aria-hidden="true" />
-                {movie.avgRating.toFixed(1)} / 10
-              </span>
-              <span className="font-mono-tabular text-xs text-[#8D8981]">
-                {movie.ratingCount.toLocaleString()} ratings
-              </span>
-              <span className="text-xs text-[#C7C2B8]">{movie.genres.join(' · ')}</span>
+            <div className="mt-4 space-y-3 rounded-xl border border-white/[0.08] bg-[#14171D] p-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <div className="flex items-center gap-2 text-xs text-[#9C9890]">
+                    <span>IMDb Rating Feed</span>
+                    {movie.imdbId && (
+                      <span className="font-mono-tabular text-[#8D8981]">· {movie.imdbId}</span>
+                    )}
+                  </div>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-mono-tabular inline-flex items-center gap-1.5 text-lg font-semibold text-[#E5A93B]">
+                      <Star className="h-4 w-4 fill-[#E5A93B]" aria-hidden="true" />
+                      {(imdbSnapshot?.imdbRating ?? movie.avgRating).toFixed(1)} / 10
+                    </span>
+                    <span className="font-mono-tabular text-xs text-[#8D8981]">
+                      ({(imdbSnapshot?.imdbVoteCount ?? movie.ratingCount).toLocaleString()} IMDb votes)
+                    </span>
+                  </div>
+                  <p className="font-mono-tabular mt-1 text-[11px] text-[#B5B0A6]">
+                    {imdbSnapshot?.liveRank
+                      ? `Live IMDb Popularity Rank #${imdbSnapshot.liveRank.toLocaleString()}`
+                      : 'Official IMDb Dataset Feed'}
+                    {(imdbSnapshot?.imdbSyncedAt ?? movie.imdbSyncedAt) && (
+                      <span className="text-[#8D8981]">
+                        {' '}
+                        · Synced{' '}
+                        {new Date(
+                          (imdbSnapshot?.imdbSyncedAt ?? movie.imdbSyncedAt) as string,
+                        ).toLocaleDateString()}
+                      </span>
+                    )}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-[#9C9890]">CineMatch Community</p>
+                  <div className="mt-1 flex items-baseline gap-2">
+                    <span className="font-mono-tabular text-lg font-semibold text-[#F3F1EC]">
+                      {imdbSnapshot?.communityAvgRating !== null &&
+                      imdbSnapshot?.communityAvgRating !== undefined
+                        ? `${imdbSnapshot.communityAvgRating.toFixed(1)} / 10`
+                        : movie.communityAvgRating !== null
+                          ? `${movie.communityAvgRating.toFixed(1)} / 10`
+                          : 'Unrated'}
+                    </span>
+                    <span className="font-mono-tabular text-xs text-[#8D8981]">
+                      ({imdbSnapshot?.communityRatingCount ?? movie.communityRatingCount} CineMatch
+                      ratings)
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#8D8981]">{movie.genres.join(' · ')}</p>
+                </div>
+              </div>
+
+              <div className="border-t border-white/[0.06] pt-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-medium text-[#F3F1EC]">Live Public Review Counts</span>
+                  {loadingLiveFeed ? (
+                    <span className="text-[11px] text-[#8D8981]">Refreshing live feeds...</span>
+                  ) : (
+                    <span className="font-mono-tabular text-[11px] text-[#E5A93B]">
+                      {(
+                        imdbSnapshot?.totalPublicReviewCount ??
+                        (movie.publicReviewCount ?? 0) +
+                          (movie.criticReviewCount ?? 0) +
+                          movie.communityRatingCount
+                      ).toLocaleString()}{' '}
+                      tracked public reviews
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-[#B5B0A6]">
+                  {(imdbSnapshot?.publicReviewCount ?? movie.publicReviewCount) !== null && (
+                    <span>
+                      Public Written Reviews:{' '}
+                      <strong className="font-mono-tabular text-[#F3F1EC]">
+                        {(
+                          imdbSnapshot?.publicReviewCount ?? movie.publicReviewCount ?? 0
+                        ).toLocaleString()}
+                      </strong>
+                      {imdbSnapshot?.letterboxdRating && (
+                        <span className="font-mono-tabular text-[#8D8981]">
+                          {' '}
+                          ({imdbSnapshot.letterboxdRating}/5 on{' '}
+                          {imdbSnapshot.letterboxdUrl ? (
+                            <a
+                              href={imdbSnapshot.letterboxdUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#E5A93B] hover:underline"
+                            >
+                              Letterboxd ↗
+                            </a>
+                          ) : (
+                            'Letterboxd'
+                          )}
+                          )
+                        </span>
+                      )}
+                    </span>
+                  )}
+
+                  {(imdbSnapshot?.criticReviewCount ?? movie.criticReviewCount) !== null && (
+                    <span>
+                      Critic Reviews:{' '}
+                      <strong className="font-mono-tabular text-[#F3F1EC]">
+                        {(
+                          imdbSnapshot?.criticReviewCount ?? movie.criticReviewCount ?? 0
+                        ).toLocaleString()}
+                      </strong>
+                      {(imdbSnapshot?.tomatometerScore ?? movie.tomatometerScore) !== null && (
+                        <span className="font-mono-tabular text-[#8D8981]">
+                          {' '}
+                          ({imdbSnapshot?.tomatometerScore ?? movie.tomatometerScore}% Tomatometer
+                          {imdbSnapshot?.audienceScore !== null &&
+                          imdbSnapshot?.audienceScore !== undefined
+                            ? ` · ${imdbSnapshot.audienceScore}% Audience`
+                            : ''}
+                          )
+                        </span>
+                      )}
+                    </span>
+                  )}
+
+                  {imdbSnapshot?.rtUrl && (
+                    <a
+                      href={imdbSnapshot.rtUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#E5A93B] hover:underline"
+                    >
+                      Rotten Tomatoes ↗
+                    </a>
+                  )}
+                </div>
+              </div>
             </div>
 
             <p className="mt-4 text-sm leading-relaxed text-[#D8D4CA]">{movie.description}</p>
@@ -281,12 +472,30 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({
                   <span>Watch Trailer</span>
                 </a>
                 <a
-                  href={movie.externalUrl}
+                  href={movie.imdbUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-[#A39F97] transition-colors hover:border-white/25 hover:text-[#F3F1EC] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5A93B]/35 bg-[#161920] px-3 py-2 text-xs font-medium text-[#E5A93B] transition-colors hover:border-[#E5A93B] whitespace-nowrap shrink-0"
                 >
-                  <span>TMDB Entry</span>
+                  <span>IMDb Title</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+                <a
+                  href={movie.imdbRatingsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-[#C7C2B8] transition-colors hover:border-white/25 hover:text-[#F3F1EC] whitespace-nowrap shrink-0"
+                >
+                  <span>IMDb Ratings</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+                <a
+                  href={movie.imdbReviewsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-[#C7C2B8] transition-colors hover:border-white/25 hover:text-[#F3F1EC] whitespace-nowrap shrink-0"
+                >
+                  <span>IMDb Reviews</span>
                   <ExternalLink className="h-3 w-3" aria-hidden="true" />
                 </a>
               </div>

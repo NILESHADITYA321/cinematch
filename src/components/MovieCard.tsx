@@ -51,7 +51,14 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             </span>
             <span className="font-mono-tabular flex shrink-0 items-center gap-1 text-[#E5A93B]">
               <Star className="h-3.5 w-3.5 fill-[#E5A93B]" aria-hidden="true" />
-              {movie.avgRating.toFixed(1)}
+              IMDb {movie.avgRating.toFixed(1)}
+              <span className="text-[#8D8981]">
+                ({movie.ratingCount >= 1_000_000
+                  ? `${(movie.ratingCount / 1_000_000).toFixed(1)}M`
+                  : movie.ratingCount >= 1_000
+                    ? `${Math.round(movie.ratingCount / 1_000)}K`
+                    : movie.ratingCount})
+              </span>
             </span>
           </div>
 
@@ -68,6 +75,31 @@ export const MovieCard: React.FC<MovieCardProps> = ({
           <p className="mt-1 text-xs text-[#8D8981]">
             {movie.genres.slice(0, 3).join(' · ')} ·{' '}
             <span className="font-mono-tabular">{movie.durationMins}m</span>
+            {((movie.publicReviewCount ?? 0) + (movie.criticReviewCount ?? 0) + movie.communityRatingCount) > 0 && (
+              <>
+                {' · '}
+                <span className="font-mono-tabular text-[#D8D4CA]">
+                  {(() => {
+                    const total =
+                      (movie.publicReviewCount ?? 0) +
+                      (movie.criticReviewCount ?? 0) +
+                      movie.communityRatingCount;
+                    if (total >= 1_000_000) return `${(total / 1_000_000).toFixed(1)}M`;
+                    if (total >= 1_000) return `${Math.round(total / 1_000)}K`;
+                    return total.toLocaleString();
+                  })()}{' '}
+                  public reviews
+                </span>
+              </>
+            )}
+            {movie.communityAvgRating !== null && (
+              <>
+                {' · '}
+                <span className="font-mono-tabular text-[#E5A93B]">
+                  CineMatch {movie.communityAvgRating.toFixed(1)} ({movie.communityRatingCount})
+                </span>
+              </>
+            )}
           </p>
 
           {explanation ? (
@@ -87,13 +119,25 @@ export const MovieCard: React.FC<MovieCardProps> = ({
         </div>
 
         <div className="mt-4 flex items-center justify-between gap-2 border-t border-white/[0.06] pt-3">
-          <button
-            type="button"
-            onClick={() => onSelect(movie)}
-            className="text-xs font-medium text-[#E5A93B] transition-colors hover:text-[#F0BE5C] whitespace-nowrap shrink-0"
-          >
-            Details &amp; Streams
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onSelect(movie)}
+              className="text-xs font-medium text-[#E5A93B] transition-colors hover:text-[#F0BE5C] whitespace-nowrap shrink-0"
+            >
+              Details &amp; Ratings
+            </button>
+            {movie.imdbUrl && (
+              <a
+                href={movie.imdbUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-mono-tabular text-[11px] font-medium text-[#9C9890] transition-colors hover:text-[#F3F1EC] whitespace-nowrap shrink-0"
+              >
+                IMDb ↗
+              </a>
+            )}
+          </div>
 
           <div className="flex items-center gap-1.5">
             <button

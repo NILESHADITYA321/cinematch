@@ -105,36 +105,32 @@ export default function App() {
     }, 3500);
   }, []);
 
+  const loadCatalog = useCallback(async () => {
+    try {
+      const res = await fetch('/api/movies');
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Failed to load movies.');
+      const list = Array.isArray(data.movies) ? (data.movies as MovieDTO[]) : [];
+      setMovies(list);
+      setHiddenGems(Array.isArray(data.hiddenGems) ? data.hiddenGems : []);
+      setFaceOffPair((prev) => {
+        if (prev[0] && prev[1] && list.some((m) => m.id === prev[0]) && list.some((m) => m.id === prev[1])) {
+          return prev;
+        }
+        return list.length >= 2 ? [list[0].id, list[1].id] : prev;
+      });
+    } catch (err) {
+      setCatalogError(err instanceof Error ? err.message : 'Unable to load catalog.');
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
   // Load initial catalog from Cloud SQL backend
   useEffect(() => {
-    let active = true;
     setCatalogLoading(true);
-    fetch('/api/movies')
-      .then(async (res) => {
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Failed to load movies.');
-        return data;
-      })
-      .then((data) => {
-        if (!active) return;
-        const list = Array.isArray(data.movies) ? (data.movies as MovieDTO[]) : [];
-        setMovies(list);
-        setHiddenGems(Array.isArray(data.hiddenGems) ? data.hiddenGems : []);
-        if (list.length >= 2) {
-          setFaceOffPair([list[0].id, list[1].id]);
-        }
-      })
-      .catch((err) => {
-        if (!active) return;
-        setCatalogError(err instanceof Error ? err.message : 'Unable to load catalog.');
-      })
-      .finally(() => {
-        if (active) setCatalogLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+    loadCatalog();
+  }, [loadCatalog]);
 
   // Auth state observer
   useEffect(() => {
@@ -393,7 +389,7 @@ export default function App() {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Failed to submit rating.');
-    await refreshUserBundle();
+    await Promise.all([refreshUserBundle(), loadCatalog()]);
   };
 
   const handleSavePreferences = async (nextPrefs: UserPrefsState) => {
@@ -930,9 +926,12 @@ export default function App() {
             movies={movies}
             savedMovieIds={savedMovieIds}
             comparedIds={comparedIds}
+            isSignedIn={Boolean(firebaseUser)}
             onSelectMovie={setSelectedMovie}
             onToggleWatchlist={(m) => handleToggleWatchlist(m)}
             onToggleCompare={handleToggleCompare}
+            onRefreshCatalog={loadCatalog}
+            onSignIn={handleSignIn}
           />
         )}
 
