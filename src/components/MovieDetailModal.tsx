@@ -446,22 +446,51 @@ export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({
 
             {/* Where to Watch & External Links */}
             <div className="mt-5 border-t border-white/[0.08] pt-4">
-              <p className="mb-2.5 text-xs font-medium text-[#F3F1EC]">Where to Watch</p>
-              <div className="flex flex-wrap items-center gap-2">
-                {movie.streamingPlatforms.map((platform) => (
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-[#F3F1EC]">
+                  Where to Watch · JustWatch OTT Availability
+                </p>
+                {movie.justwatchUrl && (
                   <a
-                    key={`${platform.name}-${platform.region}`}
-                    href={platform.url}
+                    href={movie.justwatchUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#161920] px-3 py-2 text-xs font-medium text-[#F3F1EC] transition-colors hover:border-[#E5A93B] hover:text-[#E5A93B] whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-[#E5A93B] hover:underline"
                   >
-                    <span>
-                      {platform.name} ({platform.region})
-                    </span>
+                    <span>JustWatch Guide</span>
                     <ExternalLink className="h-3 w-3" aria-hidden="true" />
                   </a>
-                ))}
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {movie.streamingPlatforms.map((platform) => {
+                  const isRegional = platform.scope === 'Regional';
+                  const modeLabel =
+                    platform.monetizationType && platform.monetizationType !== 'FLATRATE'
+                      ? ` · ${platform.monetizationType.charAt(0) + platform.monetizationType.slice(1).toLowerCase()}`
+                      : '';
+                  return (
+                    <a
+                      key={`${platform.name}-${platform.region}-${platform.monetizationType ?? 'stream'}`}
+                      href={platform.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
+                        isRegional
+                          ? 'border-[#E5A93B]/35 bg-[#E5A93B]/10 text-[#F3F1EC] hover:border-[#E5A93B] hover:text-[#E5A93B]'
+                          : 'border-white/[0.1] bg-[#161920] text-[#F3F1EC] hover:border-[#E5A93B] hover:text-[#E5A93B]'
+                      }`}
+                    >
+                      <span>{platform.name}</span>
+                      <span className="font-mono-tabular text-[11px] text-[#9C9890]">
+                        ({platform.region}
+                        {platform.scope ? ` · ${platform.scope}` : ''}
+                        {modeLabel})
+                      </span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  );
+                })}
                 <a
                   href={movie.trailerUrl}
                   target="_blank"

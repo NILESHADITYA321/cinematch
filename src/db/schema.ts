@@ -15,6 +15,9 @@ export interface StreamingPlatform {
   name: string;
   region: string;
   url: string;
+  monetizationType?: string;
+  scope?: 'Regional' | 'Global';
+  source?: 'JustWatch' | 'Catalog';
 }
 
 export const users = pgTable('users', {
@@ -49,6 +52,8 @@ export const movies = pgTable('movies', {
   criticReviewCount: integer('critic_review_count'),
   tomatometerScore: integer('tomatometer_score'),
   imdbSyncedAt: timestamp('imdb_synced_at'),
+  justwatchUrl: text('justwatch_url'),
+  justwatchSyncedAt: timestamp('justwatch_synced_at'),
   popularity: real('popularity').notNull(),
   posterKey: text('poster_key').notNull(),
   trailerUrl: text('trailer_url').notNull(),

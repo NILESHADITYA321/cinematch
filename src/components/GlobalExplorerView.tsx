@@ -59,6 +59,7 @@ export const GlobalExplorerView: React.FC<GlobalExplorerViewProps> = ({
   const [imdbError, setImdbError] = useState<string | null>(null);
   const [importingId, setImportingId] = useState<string | null>(null);
   const [syncingFeed, setSyncingFeed] = useState(false);
+  const [syncingJustWatch, setSyncingJustWatch] = useState(false);
   const [feedSyncNotice, setFeedSyncNotice] = useState<string | null>(null);
 
   const availableOriginalLanguages = useMemo(
@@ -208,6 +209,26 @@ export const GlobalExplorerView: React.FC<GlobalExplorerViewProps> = ({
     }
   };
 
+  const handleSyncJustWatch = async () => {
+    setSyncingJustWatch(true);
+    setFeedSyncNotice(null);
+    try {
+      const res = await fetch('/api/justwatch/sync', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'JustWatch OTT sync failed.');
+      await onRefreshCatalog();
+      setFeedSyncNotice(
+        `Synced live regional & global OTT streaming offers for ${data.syncedCount ?? movies.length} films via JustWatch.`,
+      );
+    } catch (err) {
+      setFeedSyncNotice(
+        err instanceof Error ? err.message : 'Unable to sync JustWatch availability.',
+      );
+    } finally {
+      setSyncingJustWatch(false);
+    }
+  };
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-4 border-b border-white/[0.08] pb-6 md:flex-row md:items-end md:justify-between">
@@ -273,7 +294,19 @@ export const GlobalExplorerView: React.FC<GlobalExplorerViewProps> = ({
                 className={`h-3.5 w-3.5 ${syncingFeed ? 'animate-spin text-[#E5A93B]' : ''}`}
                 aria-hidden="true"
               />
-              {syncingFeed ? 'Syncing Feed...' : 'Sync IMDb Feed'}
+              {syncingFeed ? 'Syncing IMDb...' : 'Sync IMDb Feed'}
+            </button>
+            <button
+              type="button"
+              onClick={handleSyncJustWatch}
+              disabled={syncingJustWatch}
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-white/[0.12] bg-[#08090B] px-3.5 text-xs font-medium text-[#F3F1EC] transition-colors hover:border-[#E5A93B] hover:text-[#E5A93B] disabled:opacity-50 whitespace-nowrap shrink-0"
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${syncingJustWatch ? 'animate-spin text-[#E5A93B]' : ''}`}
+                aria-hidden="true"
+              />
+              {syncingJustWatch ? 'Syncing OTT...' : 'Sync JustWatch OTT'}
             </button>
             <form
               onSubmit={handleImdbSearch}

@@ -38,6 +38,11 @@ import {
   schedulePublicReviewBackfill,
   syncCatalogWithImdbRatingsFeed,
 } from './src/lib/imdb-feeds.ts';
+import {
+  fetchLiveJustWatchAvailability,
+  getJustWatchSyncStatus,
+  syncCatalogWithJustWatch,
+} from './src/lib/justwatch.ts';
 
 dotenv.config();
 
@@ -62,16 +67,20 @@ async function startServer() {
   app.use(express.json({ limit: '1mb' }));
 
   let lastManualSyncAt = 0;
+  let lastJustWatchManualSyncAt = 0;
 
-  // Public: Catalog & Metadata (auto-synced with official IMDb ratings feed)
+  // Public: Catalog & Metadata (auto-synced with official IMDb ratings & JustWatch OTT feeds)
   app.get('/api/movies', async (_req, res) => {
     try {
       await getAllMoviesWithGenres();
-      try {
-        await syncCatalogWithImdbRatingsFeed(false);
-      } catch (feedErr) {
-        console.warn('Non-fatal IMDb ratings feed sync warning:', feedErr);
-      }
+      await Promise.all([
+        syncCatalogWithImdbRatingsFeed(false).catch((feedErr) => {
+          console.warn('Non-fatal IMDb ratings feed sync warning:', feedErr);
+        }),
+        syncCatalogWithJustWatch(false).catch((jwErr) => {
+          console.warn('Non-fatal JustWatch OTT sync warning:', jwErr);
+        }),
+      ]);
       schedulePublicReviewBackfill();
 
       const allMovies = await getAllMoviesWithGenres();
@@ -83,6 +92,7 @@ async function startServer() {
         moods: MOOD_PROFILES,
         hiddenGems: getHiddenGems(allMovies),
         imdbFeedStatus: getImdbFeedStatus(),
+        justwatchSyncStatus: getJustWatchSyncStatus(),
       });
     } catch (error: unknown) {
       console.error('GET /api/movies error:', error);
@@ -110,6 +120,69 @@ async function startServer() {
       console.error('POST /api/imdb/sync error:', error);
       const message = error instanceof Error ? error.message : 'Failed to sync IMDb rating feed';
       res.status(502).json({ error: message });
+    }
+  });
+
+  // Public: Trigger a live refresh against JustWatch GraphQL across regional & global OTT hubs
+  app.post('/api/justwatch/sync', async (_req, res) => {
+    try {
+      const now = Date.now();
+      const force = now - lastJustWatchManualSyncAt > 60_000;
+      if (force) {
+        lastJustWatchManualSyncAt = now;
+      }
+      const result = await syncCatalogWithJustWatch(force);
+      const allMovies = await getAllMoviesWithGenres();
+      res.json({
+        ...result,
+        justwatchSyncStatus: getJustWatchSyncStatus(),
+        movies: allMovies,
+      });
+    } catch (error: unknown) {
+      console.error('POST /api/justwatch/sync error:', error);
+      const message =
+        error instanceof Error ? error.message : 'Failed to sync JustWatch availability';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  // Public: Live JustWatch OTT streaming availability for a single catalog movie
+  app.get('/api/movies/:id/justwatch', async (req, res) => {
+    try {
+      const movieId = Number(req.params.id);
+      if (!Number.isInteger(movieId) || movieId <= 0) {
+        res.status(400).json({ error: 'Invalid movie ID' });
+        return;
+      }
+      const allMovies = await getAllMoviesWithGenres();
+      const movie = allMovies.find((m) => m.id === movieId);
+      if (!movie) {
+        res.status(404).json({ error: 'Movie not found' });
+        return;
+      }
+
+      const jw = await fetchLiveJustWatchAvailability({
+        imdbId: movie.imdbId,
+        title: movie.title,
+        releaseYear: movie.releaseYear,
+        country: movie.country,
+        industry: movie.industry,
+        movieId: movie.id,
+        fallbackPlatforms: movie.streamingPlatforms,
+      });
+
+      res.json({
+        movieId: movie.id,
+        imdbId: movie.imdbId,
+        streamingPlatforms: jw.platforms,
+        justwatchUrl: jw.justwatchUrl,
+        justwatchSyncedAt: jw.syncedAt,
+      });
+    } catch (error: unknown) {
+      console.error('GET /api/movies/:id/justwatch error:', error);
+      const message =
+        error instanceof Error ? error.message : 'Failed to fetch JustWatch availability';
+      res.status(500).json({ error: message });
     }
   });
 
@@ -356,7 +429,17 @@ async function startServer() {
       });
 
       if (insertedId > 0) {
-        await fetchLivePublicReviewStats(imdbId, title, insertedId).catch(() => null);
+        await Promise.all([
+          fetchLivePublicReviewStats(imdbId, title, insertedId).catch(() => null),
+          fetchLiveJustWatchAvailability({
+            imdbId,
+            title,
+            releaseYear: year,
+            country: enriched.country,
+            industry: enriched.industry,
+            movieId: insertedId,
+          }).catch(() => null),
+        ]);
       }
 
       const updatedCatalog = await getAllMoviesWithGenres();

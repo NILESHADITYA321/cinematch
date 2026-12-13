@@ -118,9 +118,9 @@ export const MovieFaceOffView: React.FC<MovieFaceOffViewProps> = ({
       rightVal: `${right.subtitleLanguages.length} subtitles · ${right.dubbedLanguages.length} dubs`,
     },
     {
-      label: 'Where to Watch',
-      leftVal: left.streamingPlatforms.map((p) => p.name).join(', '),
-      rightVal: right.streamingPlatforms.map((p) => p.name).join(', '),
+      label: 'Where to Watch (JustWatch)',
+      leftVal: left.streamingPlatforms.map((p) => `${p.name} (${p.region})`).join(', '),
+      rightVal: right.streamingPlatforms.map((p) => `${p.name} (${p.region})`).join(', '),
     },
   ];
 

@@ -180,6 +180,8 @@ export async function getAllMoviesWithGenres(): Promise<MovieDTO[]> {
         subtitleLanguages: m.subtitleLanguages,
         dubbedLanguages: m.dubbedLanguages,
         streamingPlatforms: m.streamingPlatforms,
+        justwatchUrl: m.justwatchUrl ?? null,
+        justwatchSyncedAt: m.justwatchSyncedAt ? m.justwatchSyncedAt.toISOString() : null,
         avgRating: m.avgRating,
         ratingCount: m.ratingCount,
         publicReviewCount: m.publicReviewCount ?? null,

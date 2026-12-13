@@ -18,7 +18,16 @@ export interface MovieDTO {
   genres: string[];
   subtitleLanguages: string[];
   dubbedLanguages: string[];
-  streamingPlatforms: Array<{ name: string; region: string; url: string }>;
+  streamingPlatforms: Array<{
+    name: string;
+    region: string;
+    url: string;
+    monetizationType?: string;
+    scope?: 'Regional' | 'Global';
+    source?: 'JustWatch' | 'Catalog';
+  }>;
+  justwatchUrl: string | null;
+  justwatchSyncedAt: string | null;
   avgRating: number;
   ratingCount: number;
   publicReviewCount: number | null;

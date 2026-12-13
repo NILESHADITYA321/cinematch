@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bookmark, BookmarkCheck, Scale, Star } from 'lucide-react';
+import { Bookmark, BookmarkCheck, ExternalLink, Scale, Star, Tv } from 'lucide-react';
 import type { MovieDTO } from '../lib/recommender';
 import { PosterArtwork } from './PosterArtwork';
 
@@ -24,6 +24,12 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   onToggleWatchlist,
   onToggleCompare,
 }) => {
+  const visiblePlatforms = movie.streamingPlatforms.slice(0, 3);
+  const extraPlatformCount = Math.max(0, movie.streamingPlatforms.length - visiblePlatforms.length);
+  const hasJustWatchFeed =
+    Boolean(movie.justwatchSyncedAt) ||
+    movie.streamingPlatforms.some((p) => p.source === 'JustWatch');
+
   return (
     <article className="group flex flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-[#111318] transition-colors duration-200 hover:border-white/[0.18]">
       <button
@@ -115,6 +121,75 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             <p className="mt-2.5 line-clamp-2 text-xs leading-relaxed text-[#A39F97]">
               {movie.description}
             </p>
+          )}
+
+          {/* Live JustWatch Regional & Global OTT Availability Badges */}
+          {visiblePlatforms.length > 0 && (
+            <div className="mt-3 border-t border-white/[0.06] pt-2.5">
+              <div className="mb-1.5 flex items-center justify-between gap-2 text-[10px] text-[#8D8981]">
+                <span className="inline-flex items-center gap-1 font-medium text-[#B5B0A6]">
+                  <Tv className="h-3 w-3 text-[#E5A93B]" aria-hidden="true" />
+                  {hasJustWatchFeed ? 'JustWatch OTT' : 'Where to Stream'}
+                </span>
+                {movie.justwatchUrl && (
+                  <a
+                    href={movie.justwatchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[#9C9890] transition-colors hover:text-[#E5A93B]"
+                  >
+                    All regions ↗
+                  </a>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {visiblePlatforms.map((platform) => {
+                  const isRegional = platform.scope === 'Regional';
+                  const offerMode =
+                    platform.monetizationType === 'RENT'
+                      ? ' · Rent'
+                      : platform.monetizationType === 'BUY'
+                        ? ' · Buy'
+                        : platform.monetizationType === 'FREE' || platform.monetizationType === 'ADS'
+                          ? ' · Free'
+                          : '';
+                  return (
+                    <a
+                      key={`${platform.name}-${platform.region}-${platform.monetizationType ?? 'stream'}`}
+                      href={platform.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={`${platform.name} (${platform.region}${isRegional ? ' Regional OTT' : ' Global OTT'}${offerMode})`}
+                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap ${
+                        isRegional
+                          ? 'border-[#E5A93B]/35 bg-[#E5A93B]/10 text-[#F3F1EC] hover:border-[#E5A93B]'
+                          : 'border-white/[0.1] bg-[#161920] text-[#D8D4CA] hover:border-white/25 hover:text-[#F3F1EC]'
+                      }`}
+                    >
+                      <span className="truncate max-w-[120px]">{platform.name}</span>
+                      <span
+                        className={`font-mono-tabular text-[10px] ${
+                          isRegional ? 'text-[#E5A93B]' : 'text-[#8D8981]'
+                        }`}
+                      >
+                        {platform.region}
+                        {offerMode}
+                      </span>
+                      <ExternalLink className="h-2.5 w-2.5 shrink-0 opacity-70" aria-hidden="true" />
+                    </a>
+                  );
+                })}
+                {extraPlatformCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => onSelect(movie)}
+                    className="font-mono-tabular rounded-md border border-white/[0.08] px-2 py-1 text-[10px] text-[#9C9890] transition-colors hover:border-[#E5A93B]/40 hover:text-[#E5A93B] whitespace-nowrap"
+                  >
+                    +{extraPlatformCount} more
+                  </button>
+                )}
+              </div>
+            </div>
           )}
         </div>
 
