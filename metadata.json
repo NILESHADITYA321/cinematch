@@ -1,0 +1,6 @@
+{
+  "name": "CineMatch",
+  "description": "Global Movie Discovery & Personalized Recommendation System spanning international and regional cinema with hybrid ML recommendations, mood matching, and an AI movie assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

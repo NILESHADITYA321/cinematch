@@ -1,0 +1,429 @@
+import React, { useEffect, useState } from 'react';
+import {
+  Bookmark,
+  BookmarkCheck,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  Play,
+  Star,
+  X,
+} from 'lucide-react';
+import type { MovieDTO } from '../lib/recommender';
+import { PosterArtwork } from './PosterArtwork';
+
+interface ReviewItem {
+  id: number;
+  userName: string;
+  rating: number;
+  review: string;
+  containsSpoiler: boolean;
+  ratingDate: string;
+}
+
+interface MovieDetailModalProps {
+  movie: MovieDTO | null;
+  spoilerFreeMode: boolean;
+  isSaved: boolean;
+  userRating?: { rating: number; review: string; containsSpoiler: boolean };
+  collections: string[];
+  onClose: () => void;
+  onSaveWatchlist: (movie: MovieDTO, collectionName: string) => void;
+  onSubmitRating: (
+    movieId: number,
+    rating: number,
+    review: string,
+    containsSpoiler: boolean,
+  ) => Promise<void>;
+}
+
+export const MovieDetailModal: React.FC<MovieDetailModalProps> = ({
+  movie,
+  spoilerFreeMode,
+  isSaved,
+  userRating,
+  collections,
+  onClose,
+  onSaveWatchlist,
+  onSubmitRating,
+}) => {
+  const [revealSpoiler, setRevealSpoiler] = useState(false);
+  const [selectedCollection, setSelectedCollection] = useState(
+    collections[0] ?? 'Weekend Watchlist',
+  );
+  const [ratingScore, setRatingScore] = useState<number>(userRating?.rating ?? 8);
+  const [reviewText, setReviewText] = useState<string>(userRating?.review ?? '');
+  const [containsSpoiler, setContainsSpoiler] = useState<boolean>(
+    userRating?.containsSpoiler ?? false,
+  );
+  const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [hiddenSpoilerCount, setHiddenSpoilerCount] = useState<number>(0);
+  const [loadingReviews, setLoadingReviews] = useState<boolean>(false);
+  const [savingRating, setSavingRating] = useState<boolean>(false);
+  const [ratingFeedback, setRatingFeedback] = useState<string>('');
+
+  useEffect(() => {
+    setRevealSpoiler(false);
+    setRatingScore(userRating?.rating ?? 8);
+    setReviewText(userRating?.review ?? '');
+    setContainsSpoiler(userRating?.containsSpoiler ?? false);
+    setRatingFeedback('');
+  }, [movie?.id, userRating]);
+
+  useEffect(() => {
+    if (!movie) return;
+    let active = true;
+    setLoadingReviews(true);
+    fetch(`/api/movies/${movie.id}/reviews?spoilerFree=${spoilerFreeMode}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active) return;
+        setReviews(Array.isArray(data.reviews) ? data.reviews : []);
+        setHiddenSpoilerCount(Number(data.hiddenCount ?? 0));
+      })
+      .catch(() => {
+        if (active) setReviews([]);
+      })
+      .finally(() => {
+        if (active) setLoadingReviews(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [movie, spoilerFreeMode]);
+
+  useEffect(() => {
+    if (!movie) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [movie, onClose]);
+
+  if (!movie) return null;
+
+  const handleRatingSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingRating(true);
+    setRatingFeedback('');
+    try {
+      await onSubmitRating(movie.id, ratingScore, reviewText, containsSpoiler);
+      setRatingFeedback('Your rating and review are saved.');
+      const res = await fetch(`/api/movies/${movie.id}/reviews?spoilerFree=${spoilerFreeMode}`);
+      const data = await res.json();
+      setReviews(Array.isArray(data.reviews) ? data.reviews : []);
+      setHiddenSpoilerCount(Number(data.hiddenCount ?? 0));
+    } catch (err) {
+      setRatingFeedback(err instanceof Error ? err.message : 'Unable to save rating.');
+    } finally {
+      setSavingRating(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="movie-modal-title"
+      onClick={onClose}
+    >
+      <div
+        className="relative max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/[0.12] bg-[#0D0F13] text-[#F3F1EC]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close movie details"
+          className="absolute right-4 top-4 z-20 inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/15 bg-[#08090B]/90 text-[#F3F1EC] transition-colors hover:border-[#E5A93B] hover:text-[#E5A93B]"
+        >
+          <X className="h-5 w-5" aria-hidden="true" />
+        </button>
+
+        <div className="grid grid-cols-1 md:grid-cols-12">
+          <div className="md:col-span-5">
+            <PosterArtwork
+              posterKey={movie.posterKey}
+              title={movie.title}
+              director={movie.director}
+              releaseYear={movie.releaseYear}
+              industry={movie.industry}
+              language={movie.language}
+              className="aspect-[4/3] w-full md:aspect-auto md:h-full md:min-h-[340px]"
+            />
+          </div>
+
+          <div className="p-6 md:col-span-7 md:p-8">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[#9C9890]">
+              <span>{movie.industry}</span>
+              <span aria-hidden="true">·</span>
+              <span>{movie.country}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">{movie.releaseYear}</span>
+              <span aria-hidden="true">·</span>
+              <span className="font-mono-tabular">{movie.durationMins} min</span>
+            </div>
+
+            <h2
+              id="movie-modal-title"
+              className="headline-balance font-display mt-2 text-3xl font-semibold tracking-tight text-[#F3F1EC]"
+            >
+              {movie.title}
+            </h2>
+
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+              <span className="font-mono-tabular inline-flex items-center gap-1.5 font-medium text-[#E5A93B]">
+                <Star className="h-4 w-4 fill-[#E5A93B]" aria-hidden="true" />
+                {movie.avgRating.toFixed(1)} / 10
+              </span>
+              <span className="font-mono-tabular text-xs text-[#8D8981]">
+                {movie.ratingCount.toLocaleString()} ratings
+              </span>
+              <span className="text-xs text-[#C7C2B8]">{movie.genres.join(' · ')}</span>
+            </div>
+
+            <p className="mt-4 text-sm leading-relaxed text-[#D8D4CA]">{movie.description}</p>
+
+            {/* Director & Cast */}
+            <div className="mt-5 space-y-1.5 border-t border-white/[0.08] pt-4 text-xs">
+              <p className="text-[#9C9890]">
+                <span className="font-medium text-[#F3F1EC]">Director:</span> {movie.director}
+              </p>
+              <p className="text-[#9C9890]">
+                <span className="font-medium text-[#F3F1EC]">Cast:</span>{' '}
+                {movie.castList.join(', ')}
+              </p>
+            </div>
+
+            {/* Language Bridge */}
+            <div className="mt-4 space-y-1.5 border-t border-white/[0.08] pt-4 text-xs">
+              <p className="text-[#9C9890]">
+                <span className="font-medium text-[#F3F1EC]">Original Audio:</span>{' '}
+                {movie.language}
+              </p>
+              <p className="text-[#9C9890]">
+                <span className="font-medium text-[#F3F1EC]">Subtitles Available:</span>{' '}
+                {movie.subtitleLanguages.join(', ')}
+              </p>
+              <p className="text-[#9C9890]">
+                <span className="font-medium text-[#F3F1EC]">Dubbed Audio:</span>{' '}
+                {movie.dubbedLanguages.length > 0
+                  ? movie.dubbedLanguages.join(', ')
+                  : 'Original audio with subtitles'}
+              </p>
+            </div>
+
+            {/* Spoiler-Free Mode Guard */}
+            {movie.spoilerNote && (
+              <div className="mt-5 rounded-xl border border-white/[0.08] bg-[#14171D] p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <span className="text-xs font-medium text-[#E5A93B]">
+                    Plot Twist &amp; Ending Notes
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setRevealSpoiler((v) => !v)}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#D8D4CA] hover:text-[#E5A93B] whitespace-nowrap shrink-0"
+                  >
+                    {revealSpoiler || !spoilerFreeMode ? (
+                      <>
+                        <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
+                        Hide Plot Note
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                        Reveal Spoiler
+                      </>
+                    )}
+                  </button>
+                </div>
+                {revealSpoiler || !spoilerFreeMode ? (
+                  <p className="mt-2 text-xs leading-relaxed text-[#C7C2B8]">
+                    {movie.spoilerNote}
+                  </p>
+                ) : (
+                  <p className="mt-2 text-xs text-[#8D8981]">
+                    Protected by Spoiler-Free Mode. Click &ldquo;Reveal Spoiler&rdquo; if you have
+                    already seen the film.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Where to Watch & External Links */}
+            <div className="mt-5 border-t border-white/[0.08] pt-4">
+              <p className="mb-2.5 text-xs font-medium text-[#F3F1EC]">Where to Watch</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {movie.streamingPlatforms.map((platform) => (
+                  <a
+                    key={`${platform.name}-${platform.region}`}
+                    href={platform.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#161920] px-3 py-2 text-xs font-medium text-[#F3F1EC] transition-colors hover:border-[#E5A93B] hover:text-[#E5A93B] whitespace-nowrap shrink-0"
+                  >
+                    <span>
+                      {platform.name} ({platform.region})
+                    </span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
+                ))}
+                <a
+                  href={movie.trailerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5A93B]/40 bg-[#E5A93B]/10 px-3 py-2 text-xs font-medium text-[#E5A93B] transition-colors hover:bg-[#E5A93B]/20 whitespace-nowrap shrink-0"
+                >
+                  <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Watch Trailer</span>
+                </a>
+                <a
+                  href={movie.externalUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] px-3 py-2 text-xs text-[#A39F97] transition-colors hover:border-white/25 hover:text-[#F3F1EC] whitespace-nowrap shrink-0"
+                >
+                  <span>TMDB Entry</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              </div>
+            </div>
+
+            {/* Smart Watchlist Save */}
+            <div className="mt-5 flex flex-wrap items-center gap-2.5 border-t border-white/[0.08] pt-4">
+              <label htmlFor="collection-select" className="sr-only">
+                Watchlist collection
+              </label>
+              <select
+                id="collection-select"
+                value={selectedCollection}
+                onChange={(e) => setSelectedCollection(e.target.value)}
+                className="h-10 rounded-lg border border-white/[0.12] bg-[#14171D] px-3 text-xs text-[#F3F1EC] focus:border-[#E5A93B] focus:outline-none"
+              >
+                {collections.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => onSaveWatchlist(movie, selectedCollection)}
+                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#E5A93B] px-4 text-xs font-semibold text-[#08090B] transition-colors hover:bg-[#F0BE5C] whitespace-nowrap shrink-0"
+              >
+                {isSaved ? (
+                  <>
+                    <BookmarkCheck className="h-4 w-4" aria-hidden="true" />
+                    Add to Another Collection
+                  </>
+                ) : (
+                  <>
+                    <Bookmark className="h-4 w-4" aria-hidden="true" />
+                    Save to Watchlist
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Rate & Review Form */}
+            <form
+              onSubmit={handleRatingSubmit}
+              className="mt-6 space-y-3 border-t border-white/[0.08] pt-5"
+            >
+              <div className="flex items-center justify-between gap-4">
+                <h3 className="text-sm font-semibold text-[#F3F1EC]">Rate &amp; Review</h3>
+                <span className="font-mono-tabular text-sm font-semibold text-[#E5A93B]">
+                  {ratingScore} / 10
+                </span>
+              </div>
+
+              <input
+                type="range"
+                min={1}
+                max={10}
+                step={0.5}
+                value={ratingScore}
+                onChange={(e) => setRatingScore(Number(e.target.value))}
+                aria-label="Movie rating from 1 to 10"
+                className="w-full accent-[#E5A93B]"
+              />
+
+              <textarea
+                rows={2}
+                value={reviewText}
+                onChange={(e) => setReviewText(e.target.value)}
+                placeholder="Share your thoughts on the direction, pacing, or performances..."
+                className="w-full rounded-lg border border-white/[0.12] bg-[#14171D] p-3 text-xs text-[#F3F1EC] placeholder-[#78746C] focus:border-[#E5A93B] focus:outline-none"
+              />
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2 text-xs text-[#B5B0A6]">
+                  <input
+                    type="checkbox"
+                    checked={containsSpoiler}
+                    onChange={(e) => setContainsSpoiler(e.target.checked)}
+                    className="h-4 w-4 rounded border-white/20 bg-[#14171D] accent-[#E5A93B]"
+                  />
+                  Contains plot spoilers
+                </label>
+
+                <button
+                  type="submit"
+                  disabled={savingRating}
+                  className="inline-flex h-10 items-center rounded-lg border border-white/15 bg-[#191C24] px-4 text-xs font-semibold text-[#F3F1EC] transition-colors hover:border-[#E5A93B] hover:text-[#E5A93B] disabled:opacity-50 whitespace-nowrap shrink-0"
+                >
+                  {savingRating ? 'Saving...' : 'Submit Rating'}
+                </button>
+              </div>
+              {ratingFeedback && (
+                <p className="text-xs text-[#E5A93B]" role="status">
+                  {ratingFeedback}
+                </p>
+              )}
+            </form>
+
+            {/* Community Reviews */}
+            <div className="mt-6 border-t border-white/[0.08] pt-5">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-[#F3F1EC]">Community Notes</h3>
+                {hiddenSpoilerCount > 0 && (
+                  <span className="text-xs text-[#8D8981]">
+                    {hiddenSpoilerCount} spoiler review{hiddenSpoilerCount > 1 ? 's' : ''} hidden
+                  </span>
+                )}
+              </div>
+
+              {loadingReviews ? (
+                <p className="text-xs text-[#8D8981]">Loading community reviews...</p>
+              ) : reviews.length === 0 ? (
+                <p className="text-xs text-[#8D8981]">
+                  No community reviews yet. Be the first to rate this film.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {reviews.map((rev) => (
+                    <div
+                      key={rev.id}
+                      className="rounded-lg border border-white/[0.06] bg-[#14171D] p-3 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-[#F3F1EC]">{rev.userName}</span>
+                        <span className="font-mono-tabular text-[#E5A93B]">
+                          {rev.rating.toFixed(1)} / 10
+                        </span>
+                      </div>
+                      {rev.review && <p className="mt-1.5 text-[#C7C2B8]">{rev.review}</p>}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
